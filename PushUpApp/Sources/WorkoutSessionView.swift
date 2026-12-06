@@ -52,7 +52,7 @@ struct WorkoutSessionView: View {
             reps: model.repLog,
             mode: model.mode
         )
-        model.finishSession()
+        model.stop()
         dismiss()
         onFinish(result)
     }
