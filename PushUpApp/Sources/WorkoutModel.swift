@@ -2,7 +2,8 @@ import AVFoundation
 import Observation
 import PushUpCore
 
-/// État de l'écran de séance, alimenté par `CameraController`. Comptage simple, sans contrôle de la technique.
+/// État de l'écran de séance, alimenté par `CameraController`.
+/// Séance libre (compteur total) ou guidée par le programme (séries, repos).
 @MainActor
 @Observable
 final class WorkoutModel {
@@ -10,9 +11,13 @@ final class WorkoutModel {
 
     var access: CameraAccess = .unknown
 
+    let mode: DetectionMode
+    /// Séance guidée (programme), sinon nil.
+    private(set) var guided: GuidedSessionTracker?
+
     var count = 0
     var personVisible = false
-    var phase: MotionRepCounter.Phase = .idle
+    var phaseLabel = ""
     var depth: Double?
     var pose: PoseFrame?
     var personCount = 0
@@ -20,6 +25,19 @@ final class WorkoutModel {
     var signal: Double?
     var threshold: Double = 0
     var turn: QuarterTurn = .none
+    var up: Vec2?
+    var rotationAngle: Double = 0
+    /// Horloge des images (pour le compte à rebours du repos).
+    var frameTime: TimeInterval = 0
+
+    // Mode technique
+    var rejectedCount = 0
+    var feedback: String?
+    var lastRep: RepResult?
+    var averageFormScore: Int?
+    var formStatus: SessionStatus = .noPerson
+    var metrics: ProfileMetrics?
+    @ObservationIgnored private var scores: [Int] = []
 
     var showSkeleton = true
     var showDebug = false
@@ -29,13 +47,16 @@ final class WorkoutModel {
     /// Début de la séance.
     let startDate = Date()
 
-    let mode: DetectionMode
     @ObservationIgnored let camera: CameraController
     @ObservationIgnored private let coach = SpeechCoach()
+    @ObservationIgnored private var announcedFirstSet = false
+    @ObservationIgnored private var lastRestAnnouncement: Int?
 
-    init(mode: DetectionMode = .body) {
+    init(mode: DetectionMode = .body, plan: PlannedSession? = nil) {
         self.mode = mode
-        camera = CameraController(mode: mode)
+        guided = plan.map { GuidedSessionTracker(plan: $0) }
+        let strictness = Strictness(rawValue: UserDefaults.standard.string(forKey: SettingsKey.strictness) ?? "") ?? .standard
+        camera = CameraController(mode: mode, strictness: strictness)
         voiceEnabled = UserDefaults.standard.object(forKey: SettingsKey.voiceEnabled) as? Bool ?? true
         coach.voiceEnabled = voiceEnabled
         camera.onUpdate = { [weak self] update in
@@ -66,38 +87,157 @@ final class WorkoutModel {
     func reset() {
         camera.resetCount()
         count = 0
+        rejectedCount = 0
+        feedback = nil
+        lastRep = nil
+        averageFormScore = nil
+        scores = []
+        if let plan = guided?.plan { guided = GuidedSessionTracker(plan: plan) }
     }
 
     func switchCamera() {
         camera.switchCamera()
-        count = 0
+        reset()
+    }
+
+    func endSet() {
+        guard var g = guided else { return }
+        let events = g.endSet(now: frameTime)
+        guided = g
+        speak(events)
+    }
+
+    func skipRest() {
+        guard var g = guided else { return }
+        let events = g.skipRest()
+        guided = g
+        speak(events)
+    }
+
+    /// Pompes par série pour la séance guidée (série en cours incluse).
+    var setReps: [Int] { guided?.resultReps ?? [] }
+    var isGuidedFinished: Bool { guided?.isFinished ?? false }
+    var restRemaining: Int? { guided?.restRemaining(now: frameTime).map { Int($0.rounded(.up)) } }
+
+    var statusMessage: String {
+        if mode == .form { return formStatus.message }
+        if personVisible { return "Faites vos pompes" }
+        switch mode {
+        case .floor: return "Placez votre visage au-dessus de l'iPhone"
+        default: return "Placez-vous dans le champ de la caméra"
+        }
     }
 
     // MARK: - Mise à jour
 
-    var statusMessage: String {
-        if personVisible { return "Faites vos pompes" }
-        switch mode {
-        case .body: return "Placez-vous dans le champ de la caméra"
-        case .floor: return "Placez votre visage au-dessus de l'iPhone"
+    private func apply(_ update: FrameUpdate) {
+        pose = update.pose
+        personVisible = update.personVisible
+        depth = update.depth
+        phaseLabel = update.phaseLabel
+        count = update.count
+        personCount = update.personCount
+        fps = update.processingFPS
+        signal = update.signal
+        threshold = update.threshold
+        turn = update.turn
+        up = update.up
+        rotationAngle = update.rotationAngle
+        frameTime = update.timestamp
+
+        if let form = update.form { applyForm(form, personCount: update.personCount) }
+
+        if var g = guided {
+            if !announcedFirstSet && personVisible {
+                announcedFirstSet = true
+                announceSet(index: 0, plan: g.plan)
+            }
+            let events = g.update(total: update.count, now: update.timestamp)
+            guided = g
+            if update.repCompleted, g.phase == .counting {
+                coach.announceRep(g.currentCount)
+            }
+            speak(events)
+            announceRestCountdown()
+        } else if update.repCompleted {
+            coach.announceRep(update.count)
         }
     }
 
-    private func apply(_ update: FrameUpdate) {
-        let out = update.output
-        pose = out.pose
-        personVisible = out.signal != nil
-        depth = out.depthProgress
-        phase = out.phase
-        count = out.count
-        personCount = update.personCount
-        fps = update.processingFPS
-        signal = out.signal
-        threshold = out.threshold
-        turn = update.turn
+    private func applyForm(_ out: PipelineOutput, personCount: Int) {
+        metrics = out.metrics
+        rejectedCount = out.rejectedCount
+        let status = SessionStatus.from(out, personCount: personCount)
+        if status != formStatus {
+            formStatus = status
+            if case .paused(.lostTracking) = status { coach.say(status.message) }
+        }
+        for event in out.events {
+            switch event {
+            case .ready:
+                feedback = nil
+                if guided == nil { coach.say("C'est parti", interrupt: true) }
+            case .rep(let rep):
+                lastRep = rep
+                if rep.isValid {
+                    scores.append(rep.formScore)
+                    averageFormScore = scores.reduce(0, +) / scores.count
+                    if let warning = rep.warnings.first {
+                        feedback = warning.feedback
+                        coach.correct(warning)
+                    } else {
+                        feedback = nil
+                    }
+                } else {
+                    let fault = rep.rejectionFaults.first
+                    feedback = fault.map { "Non comptée : \($0.feedback.lowercased())" }
+                    coach.announceRejected(fault)
+                }
+            case .paused:
+                break
+            }
+        }
+    }
 
-        if out.repCompleted {
-            coach.announceRep(out.count)
+    // MARK: - Voix (séance guidée)
+
+    private func announceSet(index: Int, plan: PlannedSession) {
+        guard index < plan.sets.count else { return }
+        let set = plan.sets[index]
+        if plan.isTest {
+            coach.say("Test : faites le maximum de pompes. C'est parti !", interrupt: true)
+        } else if set.isMax {
+            coach.say("Dernière série : au moins \(set.target), puis le maximum.", interrupt: true)
+        } else {
+            coach.say("Série \(index + 1) sur \(plan.sets.count) : \(set.target) pompes.", interrupt: true)
+        }
+    }
+
+    private func speak(_ events: [GuidedSessionTracker.Event]) {
+        guard let plan = guided?.plan else { return }
+        for event in events {
+            switch event {
+            case .setCompleted(_, let reps, let isLast):
+                if !isLast {
+                    coach.say("Série terminée : \(reps). Repos \(plan.restSeconds) secondes.", interrupt: true)
+                    lastRestAnnouncement = nil
+                }
+            case .restOver(let next):
+                announceSet(index: next, plan: plan)
+            case .finished:
+                coach.say("Séance terminée. Bravo !", interrupt: true)
+            }
+        }
+    }
+
+    private func announceRestCountdown() {
+        guard let remaining = restRemaining else { return }
+        if remaining == 10 && lastRestAnnouncement != 10 {
+            lastRestAnnouncement = 10
+            coach.say("10 secondes")
+        } else if remaining == 3 && lastRestAnnouncement != 3 {
+            lastRestAnnouncement = 3
+            coach.say("3, 2, 1")
         }
     }
 }

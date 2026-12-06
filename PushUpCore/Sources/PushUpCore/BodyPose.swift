@@ -57,3 +57,47 @@ public struct PoseFrame: Sendable {
 
     public func confidence(_ joint: Joint) -> Double { keypoints[joint]?.confidence ?? 0 }
 }
+
+extension PoseFrame {
+    /// Copie dont les points sont tournés (autour du centre de l'image) pour que la direction `up`
+    /// (vecteur dans le repère de l'image, opposé à la gravité) devienne le haut (+y).
+    /// Rend l'analyse indépendante de l'orientation de l'iPhone (portrait, paysage, incliné).
+    public func aligned(up: Vec2) -> PoseFrame {
+        let length = up.length
+        guard length > 1e-6 else { return self }
+        let ux = up.x / length
+        let uy = up.y / length
+        // Rotation qui envoie (ux, uy) sur (0, 1) : angle = atan2(ux, uy).
+        if abs(ux) < 1e-3 && uy > 0 { return self }
+        let cosA = uy
+        let sinA = ux
+        let center = Vec2(imageWidth / 2, imageHeight / 2)
+        var out = self
+        for (joint, kp) in keypoints {
+            let d = kp.location - center
+            let rotated = Vec2(d.x * cosA - d.y * sinA, d.x * sinA + d.y * cosA)
+            out.keypoints[joint] = Keypoint(center + rotated, confidence: kp.confidence)
+        }
+        return out
+    }
+}
+
+public enum GravityMapping {
+    /// Direction du haut (opposée à la gravité) dans le repère de l'image capturée (y vers le haut).
+    /// - gravity : gravité de CoreMotion dans le repère de l'appareil (x à droite, y vers le haut de l'iPhone en portrait).
+    /// - rotationAngle : `videoRotationAngle` appliqué à la connexion vidéo, en degrés.
+    /// - mirrored : image retournée horizontalement (caméra avant).
+    /// Renvoie nil si l'iPhone est presque à plat (gravité perpendiculaire à l'écran).
+    public static func imageUp(gravityX gx: Double, gravityY gy: Double, gravityZ gz: Double, rotationAngle: Double, mirrored: Bool) -> Vec2? {
+        let inPlane = (gx * gx + gy * gy).squareRoot()
+        guard inPlane > 0.5 * max(abs(gz), 1e-6) || inPlane > 0.4 else { return nil }
+        let a = rotationAngle * .pi / 180
+        // Haut et droite de l'image exprimés dans le repère de l'appareil.
+        let upDevice = Vec2(cos(a), sin(a))
+        var rightDevice = Vec2(sin(a), -cos(a))
+        if mirrored { rightDevice = rightDevice * -1 }
+        let g = Vec2(gx, gy)
+        // Le haut est l'opposé de la gravité.
+        return Vec2(-g.dot(rightDevice), -g.dot(upDevice))
+    }
+}

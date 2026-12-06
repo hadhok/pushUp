@@ -1,25 +1,40 @@
 import AVFoundation
+import CoreMotion
 import PushUpCore
 import QuartzCore
 
 /// Ce que la caméra renvoie à l'interface pour chaque image traitée.
 struct FrameUpdate {
-    var output: SimplePipelineOutput
+    /// Horloge des images (secondes).
+    var timestamp: TimeInterval
+    /// Pompes comptées (validées en mode technique).
+    var count: Int
+    var repCompleted: Bool
+    var pose: PoseFrame?
+    var personVisible: Bool
+    var signal: Double?
+    var threshold: Double
+    var depth: Double?
+    var phaseLabel: String
     var personCount: Int
     var processingFPS: Double
-    /// Rotation de secours utilisée par la détection (corps à l'horizontale).
+    /// Rotation de secours utilisée par la détection.
     var turn: QuarterTurn
+    /// Direction du haut dans l'image, d'après la gravité (nil si l'iPhone est à plat).
+    var up: Vec2?
+    var rotationAngle: Double
+    /// Détails du mode technique.
+    var form: PipelineOutput?
 }
 
-/// Capture vidéo + détection Vision + pipeline de comptage.
+/// Capture vidéo + détection Vision + comptage, selon le mode.
 /// - La configuration de la session se fait sur `sessionQueue`.
-/// - Le traitement des images (Vision + pipeline) se fait sur `videoQueue`.
-/// - `onUpdate` est appelé sur `videoQueue`.
+/// - Le traitement des images se fait sur `videoQueue` ; `onUpdate` y est appelé.
 final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let previewLayer: AVCaptureVideoPreviewLayer
-
     let mode: DetectionMode
+
     var onUpdate: ((FrameUpdate) -> Void)?
     private(set) var position: AVCaptureDevice.Position = .front
 
@@ -32,15 +47,25 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationObservations: [NSKeyValueObservation] = []
 
+    // Gravité (CoreMotion) et rotation appliquée aux images : partagées entre files, protégées par un verrou.
+    private let motion = CMMotionManager()
+    private let motionQueue = OperationQueue()
+    private let lock = NSLock()
+    private var gravity: (x: Double, y: Double, z: Double)?
+    private var appliedRotation: Double = 90
+    private var mirrored = true
+
     // Accédés uniquement depuis videoQueue.
     private let detector = VisionPoseDetector()
-    private var pipeline = SimplePushUpPipeline()
     private let faceDetector = VisionFaceDetector()
+    private var simplePipeline = SimplePushUpPipeline()
     private var floorPipeline = FloorPushUpPipeline()
+    private var formPipeline: PushUpPipeline
     private var frameTimes: [CFTimeInterval] = []
 
-    init(mode: DetectionMode = .body) {
+    init(mode: DetectionMode = .body, strictness: Strictness = .standard) {
         self.mode = mode
+        formPipeline = PushUpPipeline(strictness: strictness)
         previewLayer = AVCaptureVideoPreviewLayer(session: session)
         previewLayer.videoGravity = .resizeAspectFill
         super.init()
@@ -49,6 +74,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     // MARK: - Contrôle
 
     func start() {
+        startMotion()
         sessionQueue.async {
             if !self.isConfigured { self.configure() }
             if !self.session.isRunning { self.session.startRunning() }
@@ -56,6 +82,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     func stop() {
+        motion.stopDeviceMotionUpdates()
         sessionQueue.async {
             if self.session.isRunning { self.session.stopRunning() }
         }
@@ -74,8 +101,20 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     func resetCount() {
         videoQueue.async {
-            self.pipeline.reset()
+            self.simplePipeline.reset()
             self.floorPipeline.reset()
+            self.formPipeline.reset()
+        }
+    }
+
+    private func startMotion() {
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        motion.deviceMotionUpdateInterval = 0.1
+        motion.startDeviceMotionUpdates(to: motionQueue) { [weak self] data, _ in
+            guard let self, let g = data?.gravity else { return }
+            self.lock.lock()
+            self.gravity = (g.x, g.y, g.z)
+            self.lock.unlock()
         }
     }
 
@@ -114,14 +153,16 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         self.position = position
     }
 
-    /// Rotation (portrait / paysage) et effet miroir, identiques pour l'aperçu et les images analysées,
-    /// afin que le squelette se superpose exactement à l'aperçu.
+    /// Rotation (portrait / paysage) et effet miroir, identiques pour l'aperçu et les images analysées.
     private func configureOrientation() {
         guard let device = input?.device else { return }
 
         if let connection = videoOutput.connection(with: .video), connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = position == .front
+            lock.lock()
+            mirrored = connection.isVideoMirrored
+            lock.unlock()
         }
 
         rotationObservations.removeAll()
@@ -144,8 +185,13 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     private func applyCaptureRotation(_ angle: CGFloat) {
-        guard let connection = videoOutput.connection(with: .video), connection.isVideoRotationAngleSupported(angle) else { return }
-        connection.videoRotationAngle = angle
+        guard let connection = videoOutput.connection(with: .video) else { return }
+        if connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+        }
+        lock.lock()
+        appliedRotation = Double(connection.videoRotationAngle)
+        lock.unlock()
     }
 
     private func applyPreviewRotation(_ angle: CGFloat) {
@@ -164,26 +210,48 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         let now = CACurrentMediaTime()
         frameTimes.append(now)
         frameTimes.removeAll { now - $0 > 1 }
+        let fps = Double(frameTimes.count)
+
+        lock.lock()
+        let g = gravity
+        let rotation = appliedRotation
+        let isMirrored = mirrored
+        lock.unlock()
+        let up = g.flatMap { GravityMapping.imageUp(gravityX: $0.x, gravityY: $0.y, gravityZ: $0.z, rotationAngle: rotation, mirrored: isMirrored) }
 
         switch mode {
         case .body:
-            // Les images sont déjà orientées par la connexion (videoRotationAngle) : orientation .up.
+            // Les images sont orientées par la connexion (videoRotationAngle) ; la gravité corrige le reste.
             let detection = try? detector.detect(pixelBuffer: pixelBuffer, orientation: .up, timestamp: timestamp)
-            let result = pipeline.process(detection?.frame, at: timestamp)
+            let out = simplePipeline.process(detection?.frame, up: up ?? Vec2(0, 1), at: timestamp)
             onUpdate?(FrameUpdate(
-                output: result,
-                personCount: detection?.personCount ?? 0,
-                processingFPS: Double(frameTimes.count),
-                turn: detector.currentTurn
+                timestamp: timestamp, count: out.count, repCompleted: out.repCompleted, pose: out.pose,
+                personVisible: out.signal != nil, signal: out.signal, threshold: out.threshold, depth: out.depthProgress,
+                phaseLabel: out.phase.rawValue, personCount: detection?.personCount ?? 0, processingFPS: fps,
+                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: nil
             ))
+
         case .floor:
             let faceSize = try? faceDetector.largestFaceSize(pixelBuffer: pixelBuffer)
-            let result = floorPipeline.process(faceSize: faceSize, at: timestamp)
+            let out = floorPipeline.process(faceSize: faceSize ?? nil, at: timestamp)
             onUpdate?(FrameUpdate(
-                output: result,
-                personCount: faceSize == nil ? 0 : 1,
-                processingFPS: Double(frameTimes.count),
-                turn: .none
+                timestamp: timestamp, count: out.count, repCompleted: out.repCompleted, pose: nil,
+                personVisible: out.signal != nil, signal: out.signal, threshold: out.threshold, depth: out.depthProgress,
+                phaseLabel: out.phase.rawValue, personCount: out.signal == nil ? 0 : 1, processingFPS: fps,
+                turn: .none, up: up, rotationAngle: rotation, form: nil
+            ))
+
+        case .form:
+            let detection = try? detector.detect(pixelBuffer: pixelBuffer, orientation: .up, timestamp: timestamp)
+            let out = formPipeline.process(detection?.frame, up: up ?? Vec2(0, 1), at: timestamp)
+            let validRep = out.events.contains { event in
+                if case .rep(let r) = event { return r.isValid } else { return false }
+            }
+            onUpdate?(FrameUpdate(
+                timestamp: timestamp, count: out.validCount, repCompleted: validRep, pose: out.pose,
+                personVisible: out.metrics != nil, signal: out.metrics?.elbowAngle, threshold: 0, depth: out.depthProgress,
+                phaseLabel: out.phase.rawValue, personCount: detection?.personCount ?? 0, processingFPS: fps,
+                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: out
             ))
         }
     }

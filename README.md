@@ -2,8 +2,17 @@
 
 Spécifications complètes : [SPECS.md](SPECS.md).
 
-## État : étapes 0 et 1
+## État : étapes 0, 1 et 2
 
+- **Étape 2 — programmes et rappels** : onglet *Programme* (objectif en pompes d'affilée, jours d'entraînement,
+  niveau de départ par un test ou par votre maximum, séances guidées de 5 séries avec repos chronométrés et coach
+  vocal, ressenti après la séance, adaptation automatique, tests de contrôle). *Réglages › Rappels* : rappels à heure
+  précise (jours au choix, sautés si l'objectif est atteint) et rappels de lieu (en arrivant ou en partant d'un lieu
+  choisi sur la carte ou par adresse).
+- **Trois modes de détection** : *À distance* (comptage simple), *Au sol* (iPhone posé sous la tête, caméra avant,
+  distance du visage) et *Technique* (seules les pompes bien faites comptent ; exigence réglable dans Réglages).
+  Les deux modes caméra « corps » utilisent la gravité (CoreMotion) : portrait ou paysage, le haut de l'image est
+  recalculé avant l'analyse. Le panneau de débogage (🐞) affiche la rotation de l'image et la direction du haut.
 - **Étape 1 — suivi** : onglets *Aujourd'hui* (objectif du jour, série de jours avec jokers, semaine, lancement d'une
   séance, ajout manuel), *Progrès* (graphiques 14 jours / 12 semaines, records, historique avec suppression) et
   *Réglages* (objectif, rappel quotidien, voix, effacement des données). Données locales (SwiftData).
@@ -27,8 +36,12 @@ PushUpCore/          Package Swift indépendant de l'interface
     ProfileAnalyzer.swift    choix du côté visible, angle du coude, alignement, inclinaison
     MotionRepCounter.swift   comptage simple (hauteur tête/épaules) + SimplePushUpPipeline ← utilisé par l'app
     QuarterTurn.swift        rotation de secours pour la détection
-    RepCounter.swift         comptage avec contrôle de la forme (§5.5–5.6), non utilisé pour l'instant
-    PushUpPipeline.swift     pipeline avec contrôle de la forme, non utilisé pour l'instant
+    RepCounter.swift         comptage avec contrôle de la forme (§5.5–5.6), mode Technique
+    PushUpPipeline.swift     pipeline avec contrôle de la forme, mode Technique
+    FloorPushUpPipeline.swift mode Au sol (taille du visage)
+    Program.swift            moteur de programme (niveaux, adaptation, tests)
+    GuidedSessionTracker.swift séries et repos d'une séance guidée
+    ReminderPlanner.swift    dates des rappels à heure fixe
     SessionStatus.swift      texte d'état affiché
     Stats.swift              totaux par jour/semaine, série de jours et jokers, records
     VisionPoseDetector.swift Vision (VNDetectHumanBodyPoseRequest) → PoseFrame (Apple uniquement)

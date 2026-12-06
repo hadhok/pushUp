@@ -14,12 +14,13 @@ struct SessionSummary: Identifiable {
 
 /// Onglet « Aujourd'hui » (§4.1) : objectif du jour, série, semaine, lancement d'une séance.
 struct TodayView: View {
+    /// Ouvre l'onglet Programme.
+    var openProgram: () -> Void = {}
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WorkoutSession.startedAt, order: .reverse) private var sessions: [WorkoutSession]
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
-    @AppStorage(SettingsKey.remindersEnabled) private var remindersEnabled = false
-    @AppStorage(SettingsKey.reminderMinutes) private var reminderMinutes = Defaults.reminderMinutes
+    @Environment(ProgramStore.self) private var program
     @AppStorage(SettingsKey.detectionMode) private var detectionMode = DetectionMode.body.rawValue
 
     @State private var showWorkout = false
@@ -42,6 +43,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     goalCard
+                    programCard
                     streakCard
                     weekCard
                     startButton
@@ -64,8 +66,8 @@ struct TodayView: View {
             summary = pendingSummary
             pendingSummary = nil
         }) {
-            WorkoutSessionView(mode: DetectionMode(rawValue: detectionMode) ?? .body) { count, startedAt, duration in
-                save(count: count, startedAt: startedAt, duration: duration)
+            WorkoutSessionView(mode: DetectionMode(rawValue: detectionMode) ?? .body) { result in
+                save(count: result.count, startedAt: result.startedAt, duration: result.duration)
             }
         }
         .sheet(isPresented: $showManualEntry) {
@@ -83,6 +85,43 @@ struct TodayView: View {
     }
 
     // MARK: - Cartes
+
+    /// Programme en cours : prochaine séance (ou invitation à en créer un).
+    private var programCard: some View {
+        Button(action: openProgram) {
+            HStack(spacing: 16) {
+                Image(systemName: "chart.line.uptrend.xyaxis")
+                    .font(.title)
+                    .foregroundStyle(.orange)
+                    .frame(width: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let state = program.state {
+                        let plan = ProgramEngine.plannedSession(state)
+                        let due = ProgramEngine.isSessionDue(state, now: now, calendar: calendar)
+                        Text(state.completed ? "Programme terminé 🏆" : due ? "Séance du programme aujourd'hui" : "Programme : prochaine séance")
+                            .font(.headline)
+                        Text(state.completed
+                             ? "Objectif \(state.goalReps) atteint"
+                             : plan.isTest ? "Test du maximum" : "Niveau \(plan.level) · Jour \(plan.day) · \(plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: "-"))")
+                            .font(.subheadline)
+                            .foregroundStyle(due ? .orange : .secondary)
+                    } else {
+                        Text("Programme personnalisé")
+                            .font(.headline)
+                        Text("Fixez un objectif et progressez à votre niveau")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.tertiary)
+            }
+            .padding()
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+    }
 
     private var goalCard: some View {
         VStack(spacing: 12) {
@@ -244,7 +283,7 @@ struct TodayView: View {
     }
 
     private func refreshReminders() {
-        ReminderScheduler.refresh(enabled: remindersEnabled, minutes: reminderMinutes, goal: goal, todayTotal: todayTotal)
+        ReminderScheduler.refreshAll(todayTotal: todayTotal)
     }
 }
 

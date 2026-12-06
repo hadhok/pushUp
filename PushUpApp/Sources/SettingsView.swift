@@ -8,20 +8,10 @@ struct SettingsView: View {
     @Query private var sessions: [WorkoutSession]
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
     @AppStorage(SettingsKey.voiceEnabled) private var voiceEnabled = true
-    @AppStorage(SettingsKey.remindersEnabled) private var remindersEnabled = false
-    @AppStorage(SettingsKey.reminderMinutes) private var reminderMinutes = Defaults.reminderMinutes
+    @AppStorage(SettingsKey.strictness) private var strictness = Strictness.standard.rawValue
+    @Environment(ReminderStore.self) private var reminderStore
 
     @State private var showDeleteConfirmation = false
-    @State private var notificationsDenied = false
-
-    private var reminderTime: Binding<Date> {
-        Binding {
-            Calendar.app.date(bySettingHour: reminderMinutes / 60, minute: reminderMinutes % 60, second: 0, of: Date()) ?? Date()
-        } set: { date in
-            let c = Calendar.app.dateComponents([.hour, .minute], from: date)
-            reminderMinutes = (c.hour ?? 18) * 60 + (c.minute ?? 0)
-        }
-    }
 
     private var todayTotal: Int {
         let totals = PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: .app)
@@ -46,21 +36,29 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Rappel quotidien", isOn: $remindersEnabled)
-                    if remindersEnabled {
-                        DatePicker("Heure", selection: reminderTime, displayedComponents: .hourAndMinute)
+                    NavigationLink {
+                        RemindersView()
+                    } label: {
+                        LabeledContent("Rappels", value: reminderSummary)
                     }
                 } footer: {
-                    if notificationsDenied {
-                        Text("Les notifications sont désactivées pour PushUp dans les Réglages de l'iPhone.")
-                            .foregroundStyle(.red)
-                    } else {
-                        Text("Pas de rappel les jours où l'objectif est déjà atteint.")
-                    }
+                    Text("À heure fixe certains jours, ou en arrivant dans un lieu (maison, salle de sport…).")
                 }
 
                 Section("Séance") {
                     Toggle("Annoncer le compte à voix haute", isOn: $voiceEnabled)
+                }
+
+                Section {
+                    Picker("Exigence", selection: $strictness) {
+                        ForEach(Strictness.allCases, id: \.self) { level in
+                            Text(level.label).tag(level.rawValue)
+                        }
+                    }
+                } header: {
+                    Text("Mode Technique")
+                } footer: {
+                    Text("En mode Technique, seules les pompes bien faites sont comptées (descente, extension des bras, corps gainé). Placez l'iPhone de profil, à 2–3 m.")
                 }
 
                 Section {
@@ -89,25 +87,13 @@ struct SettingsView: View {
             } message: {
                 Text("Cette action est définitive.")
             }
-            .onChange(of: remindersEnabled) { _, enabled in
-                if enabled {
-                    Task {
-                        let granted = await ReminderScheduler.requestAuthorization()
-                        notificationsDenied = !granted
-                        if !granted { remindersEnabled = false }
-                        refreshReminders()
-                    }
-                } else {
-                    refreshReminders()
-                }
-            }
-            .onChange(of: reminderMinutes) { _, _ in refreshReminders() }
-            .onChange(of: goal) { _, _ in refreshReminders() }
+            .onChange(of: goal) { _, _ in ReminderScheduler.refreshAll(todayTotal: todayTotal) }
         }
     }
 
-    private func refreshReminders() {
-        ReminderScheduler.refresh(enabled: remindersEnabled, minutes: reminderMinutes, goal: goal, todayTotal: todayTotal)
+    private var reminderSummary: String {
+        let active = reminderStore.reminders.filter(\.enabled).count
+        return active == 0 ? "Aucun" : "\(active) actif\(active > 1 ? "s" : "")"
     }
 
     private func deleteAll() {

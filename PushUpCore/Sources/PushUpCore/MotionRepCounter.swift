@@ -204,10 +204,11 @@ public struct SimplePushUpPipeline: Sendable {
         counter.reset()
     }
 
-    public mutating func process(_ frame: PoseFrame?, at timestamp: TimeInterval) -> SimplePipelineOutput {
+    /// `up` : direction du haut dans l'image (gravité), pour être indépendant de l'orientation de l'iPhone.
+    public mutating func process(_ frame: PoseFrame?, up: Vec2 = Vec2(0, 1), at timestamp: TimeInterval) -> SimplePipelineOutput {
         let smoothed = frame.map { smoother.smooth($0) }
-        if let smoothed { referenceLength = smoothed.imageHeight }
-        let value = smoothed.flatMap { signal.value(for: $0) }
+        if let smoothed { referenceLength = min(smoothed.imageWidth, smoothed.imageHeight) }
+        let value = smoothed.flatMap { signal.value(for: $0.aligned(up: up)) }
         let counted = counter.process(value, referenceLength: referenceLength, at: timestamp)
         return SimplePipelineOutput(
             timestamp: timestamp,

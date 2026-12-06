@@ -38,9 +38,10 @@ public struct PushUpPipeline: Sendable {
     }
 
     /// `frame` vaut nil quand Vision ne détecte personne.
-    public mutating func process(_ frame: PoseFrame?, at timestamp: TimeInterval) -> PipelineOutput {
+    /// `up` : direction du haut dans l'image (gravité), pour être indépendant de l'orientation de l'iPhone.
+    public mutating func process(_ frame: PoseFrame?, up: Vec2 = Vec2(0, 1), at timestamp: TimeInterval) -> PipelineOutput {
         let smoothed = frame.map { smoother.smooth($0) }
-        let metrics = smoothed.flatMap { analyzer.analyze($0) }
+        let metrics = smoothed.flatMap { analyzer.analyze($0.aligned(up: up)) }
         let horizontal = metrics.map { analyzer.isHorizontal($0) } ?? false
         let events = counter.process(metrics, isHorizontal: horizontal, at: timestamp)
         return PipelineOutput(

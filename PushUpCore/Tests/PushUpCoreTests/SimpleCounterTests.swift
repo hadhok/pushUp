@@ -182,3 +182,56 @@ final class FloorPipelineTests: XCTestCase {
         XCTAssertEqual(FloorPushUpPipeline.distanceProxy(faceSize: 0.2) * 2, FloorPushUpPipeline.distanceProxy(faceSize: 0.1), accuracy: 1e-9)
     }
 }
+
+final class OrientationTests: XCTestCase {
+    func testAlignedIsIdentityForUp() {
+        let f = Synthetic.profilePose(t: 0, elbowAngle: 120)
+        let a = f.aligned(up: Vec2(0, 1))
+        XCTAssertEqual(a.keypoints[.leftShoulder]?.location, f.keypoints[.leftShoulder]?.location)
+    }
+
+    func testAlignedRestoresSidewaysPose() throws {
+        // Pose tournée de 90° (le haut de la scène pointe vers +x dans l'image) : après redressement,
+        // l'analyse doit retrouver un corps horizontal et le bon angle du coude.
+        let original = Synthetic.profilePose(t: 0, elbowAngle: 120)
+        var sideways = original
+        let c = Vec2(original.imageWidth / 2, original.imageHeight / 2)
+        for (j, kp) in original.keypoints {
+            let d = kp.location - c
+            sideways.keypoints[j] = Keypoint(c + Vec2(d.y, -d.x), confidence: kp.confidence) // rotation de −90°
+        }
+        var analyzer = ProfileAnalyzer()
+        let raw = try XCTUnwrap(analyzer.analyze(sideways))
+        XCTAssertFalse(analyzer.isHorizontal(raw))
+        analyzer.reset()
+        let fixed = try XCTUnwrap(analyzer.analyze(sideways.aligned(up: Vec2(1, 0))))
+        XCTAssertTrue(analyzer.isHorizontal(fixed))
+        XCTAssertEqual(fixed.elbowAngle, 120, accuracy: 0.5)
+        XCTAssertTrue(fixed.wristBelowShoulder)
+    }
+
+    func testImageUpPortraitUpright() throws {
+        // Portrait, iPhone debout : gravité vers le bas de l'appareil (−y), rotation 90°.
+        let up = try XCTUnwrap(GravityMapping.imageUp(gravityX: 0, gravityY: -1, gravityZ: 0, rotationAngle: 90, mirrored: false))
+        XCTAssertEqual(up.x, 0, accuracy: 1e-9)
+        XCTAssertEqual(up.y, 1, accuracy: 1e-9)
+    }
+
+    func testImageUpLandscapeWithMatchingRotation() throws {
+        // Paysage (haut de l'iPhone vers la gauche) : gravité vers −x de l'appareil, rotation 0°.
+        let up = try XCTUnwrap(GravityMapping.imageUp(gravityX: -1, gravityY: 0, gravityZ: 0, rotationAngle: 0, mirrored: false))
+        XCTAssertEqual(up.x, 0, accuracy: 1e-9)
+        XCTAssertEqual(up.y, 1, accuracy: 1e-9)
+    }
+
+    func testImageUpLandscapeWithWrongRotation() throws {
+        // Paysage mais image restée en rotation portrait : le haut de la scène est sur le côté de l'image.
+        let up = try XCTUnwrap(GravityMapping.imageUp(gravityX: -1, gravityY: 0, gravityZ: 0, rotationAngle: 90, mirrored: false))
+        XCTAssertEqual(abs(up.x), 1, accuracy: 1e-9)
+        XCTAssertEqual(up.y, 0, accuracy: 1e-9)
+    }
+
+    func testFlatPhoneHasNoUp() {
+        XCTAssertNil(GravityMapping.imageUp(gravityX: 0.05, gravityY: 0.05, gravityZ: -1, rotationAngle: 90, mirrored: false))
+    }
+}

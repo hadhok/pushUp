@@ -1,17 +1,19 @@
+import PushUpCore
 import SwiftUI
 import UIKit
 
 /// Séance en plein écran : demande l'accès à la caméra si besoin, puis affiche l'écran de comptage.
 struct WorkoutSessionView: View {
-    /// Appelé à la fin avec (nombre de pompes, début, durée).
-    let onFinish: (Int, Date, TimeInterval) -> Void
+    /// Appelé à la fin avec le résultat de la séance.
+    let onFinish: (WorkoutResult) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var model: WorkoutModel
+    @State private var didFinish = false
 
-    init(mode: DetectionMode, onFinish: @escaping (Int, Date, TimeInterval) -> Void) {
+    init(mode: DetectionMode, plan: PlannedSession? = nil, onFinish: @escaping (WorkoutResult) -> Void) {
         self.onFinish = onFinish
-        _model = State(initialValue: WorkoutModel(mode: mode))
+        _model = State(initialValue: WorkoutModel(mode: mode, plan: plan))
     }
 
     var body: some View {
@@ -28,14 +30,28 @@ struct WorkoutSessionView: View {
             }
         }
         .onAppear { model.refreshAccess() }
+        .onChange(of: model.isGuidedFinished) { _, finished in
+            // Fin automatique d'une séance guidée, après l'annonce vocale.
+            if finished {
+                Task {
+                    try? await Task.sleep(for: .seconds(2.5))
+                    finish()
+                }
+            }
+        }
     }
 
     private func finish() {
-        let duration = Date().timeIntervalSince(model.startDate)
-        let count = model.count
-        let start = model.startDate
+        guard !didFinish else { return }
+        didFinish = true
+        let result = WorkoutResult(
+            count: model.guided != nil ? model.setReps.reduce(0, +) : model.count,
+            startedAt: model.startDate,
+            duration: Date().timeIntervalSince(model.startDate),
+            setReps: model.setReps
+        )
         dismiss()
-        onFinish(count, start, duration)
+        onFinish(result)
     }
 }
 

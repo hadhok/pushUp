@@ -2,7 +2,7 @@ import PushUpCore
 import SwiftUI
 import UIKit
 
-/// Écran de séance : aperçu caméra, squelette, compteur géant. Aucune contrainte de technique.
+/// Écran de séance : aperçu caméra, compteur géant (ou série en cours et repos pour une séance guidée).
 struct WorkoutView: View {
     @Bindable var model: WorkoutModel
     /// Appelé quand l'utilisateur termine la séance.
@@ -13,18 +13,23 @@ struct WorkoutView: View {
             CameraPreview(previewLayer: model.camera.previewLayer)
                 .ignoresSafeArea()
 
-            if model.mode == .body, model.showSkeleton, let pose = model.pose {
-                SkeletonOverlay(pose: pose, trackedSide: nil)
+            if model.mode != .floor, model.showSkeleton, let pose = model.pose {
+                SkeletonOverlay(pose: pose, trackedSide: model.metrics?.side)
                     .ignoresSafeArea()
             }
 
-            // Assombrit légèrement l'image pour la lisibilité du compteur.
-            Color.black.opacity(0.25)
+            // Assombrit l'image pour la lisibilité du compteur.
+            Color.black.opacity(model.restRemaining != nil ? 0.6 : 0.25)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
             VStack(spacing: 12) {
                 HStack {
+                    Text(model.mode.label)
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
                     Spacer()
                     Button(action: onFinish) {
                         Label("Terminer", systemImage: "checkmark")
@@ -37,8 +42,13 @@ struct WorkoutView: View {
                 }
                 statusBanner
                 Spacer()
-                counter
+                if model.guided != nil {
+                    guidedPanel
+                } else {
+                    freeCounter
+                }
                 Spacer()
+                feedbackBanner
                 controls
             }
             .padding()
@@ -82,14 +92,89 @@ struct WorkoutView: View {
             .animation(.easeInOut(duration: 0.2), value: model.personVisible)
     }
 
-    private var counter: some View {
-        Text("\(model.count)")
-            .font(.system(size: 180, weight: .heavy, design: .rounded))
-            .monospacedDigit()
-            .contentTransition(.numericText())
-            .animation(.snappy, value: model.count)
-            .foregroundStyle(.white)
-            .shadow(radius: 8)
+    // MARK: - Séance libre
+
+    private var freeCounter: some View {
+        VStack(spacing: 4) {
+            BigNumber(value: model.count)
+            if model.mode == .form { formStats }
+        }
+    }
+
+    @ViewBuilder
+    private var formStats: some View {
+        HStack(spacing: 16) {
+            if model.rejectedCount > 0 {
+                Label("\(model.rejectedCount) non comptée\(model.rejectedCount > 1 ? "s" : "")", systemImage: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+            }
+            if let score = model.averageFormScore {
+                Label("Forme \(score)", systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+            }
+        }
+        .font(.title3.bold())
+    }
+
+    // MARK: - Séance guidée
+
+    @ViewBuilder
+    private var guidedPanel: some View {
+        if let g = model.guided {
+            if g.isFinished {
+                VStack(spacing: 8) {
+                    Text("Séance terminée !")
+                        .font(.largeTitle.bold())
+                    Text(g.setReps.map(String.init).joined(separator: " · "))
+                        .font(.title2.monospacedDigit())
+                }
+            } else if let remaining = model.restRemaining {
+                VStack(spacing: 10) {
+                    Text("Repos")
+                        .font(.title.bold())
+                        .foregroundStyle(.secondary)
+                    Text("\(remaining)")
+                        .font(.system(size: 140, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.default, value: remaining)
+                    if let next = g.plan.sets[safe: g.setIndex + 1] {
+                        Text(next.isMax ? "Ensuite : dernière série, au moins \(next.target)" : "Ensuite : série \(g.setIndex + 2), \(next.target) pompes")
+                            .font(.headline)
+                    }
+                    Button("Passer le repos") { model.skipRest() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                }
+            } else if let set = g.currentSet {
+                VStack(spacing: 6) {
+                    Text(g.plan.isTest ? "Test : le maximum" : "Série \(g.setIndex + 1) / \(g.plan.sets.count)")
+                        .font(.title2.bold())
+                    BigNumber(value: g.currentCount)
+                    if !g.plan.isTest {
+                        Text(set.isMax ? "au moins \(set.target), puis le maximum" : "objectif \(set.target)")
+                            .font(.title3.bold())
+                            .foregroundStyle(g.currentCount >= set.target ? .green : .white)
+                    }
+                    SetDots(plan: g.plan, done: g.setReps, current: g.setIndex)
+                    if model.mode == .form { formStats }
+                    Button("Série terminée") { model.endSet() }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var feedbackBanner: some View {
+        if let feedback = model.feedback {
+            Label(feedback, systemImage: "exclamationmark.triangle.fill")
+                .font(.title3.bold())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.orange.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 
     private var controls: some View {
@@ -100,11 +185,57 @@ struct WorkoutView: View {
                 systemImage: model.voiceEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
                 label: model.voiceEnabled ? "Couper la voix" : "Activer la voix"
             ) { model.voiceEnabled.toggle() }
-            ControlButton(
-                systemImage: model.showSkeleton ? "figure.stand" : "eye.slash",
-                label: "Squelette"
-            ) { model.showSkeleton.toggle() }
+            if model.mode != .floor {
+                ControlButton(
+                    systemImage: model.showSkeleton ? "figure.stand" : "eye.slash",
+                    label: "Squelette"
+                ) { model.showSkeleton.toggle() }
+            }
             ControlButton(systemImage: "ladybug", label: "Infos de débogage") { model.showDebug.toggle() }
+        }
+    }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+private struct BigNumber: View {
+    let value: Int
+
+    var body: some View {
+        Text("\(value)")
+            .font(.system(size: 180, weight: .heavy, design: .rounded))
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .animation(.snappy, value: value)
+            .foregroundStyle(.white)
+            .shadow(radius: 8)
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
+    }
+}
+
+/// Pastilles des séries : faites (avec le nombre), en cours, à venir.
+private struct SetDots: View {
+    let plan: PlannedSession
+    let done: [Int]
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(plan.sets.enumerated()), id: \.offset) { index, set in
+                let reps = done[safe: index]
+                Text(reps.map(String.init) ?? (set.isMax ? "\(set.target)+" : "\(set.target)"))
+                    .font(.caption.bold().monospacedDigit())
+                    .frame(minWidth: 34, minHeight: 28)
+                    .background(
+                        Capsule().fill(
+                            reps.map { $0 >= set.target ? Color.green : Color.orange }
+                                ?? (index == current ? Color.white.opacity(0.35) : Color.white.opacity(0.12))
+                        )
+                    )
+            }
         }
     }
 }
@@ -152,11 +283,16 @@ private struct DebugPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("img/s : \(Int(model.fps))  personnes : \(model.personCount)")
-            Text("rotation : \(model.turn.rawValue)")
-            Text("phase : \(model.phase.rawValue)")
-            Text("mode : \(model.mode.label)")
-            Text("\(model.mode == .floor ? "distance visage" : "hauteur tête") : \(model.signal.map { "\(Int($0))" } ?? "–")")
-            Text("seuil : \(Int(model.threshold)) px")
+            Text("mode : \(model.mode.label)  phase : \(model.phaseLabel)")
+            Text("rotation image : \(Int(model.rotationAngle))°  secours : \(model.turn.rawValue)")
+            Text("haut (gravité) : \(model.up.map { String(format: "%.2f, %.2f", $0.x, $0.y) } ?? "à plat")")
+            Text("signal : \(model.signal.map { "\(Int($0))" } ?? "–")  seuil : \(Int(model.threshold))")
+            if let m = model.metrics {
+                Text("coude \(Int(m.elbowAngle))°  incl. \(Int(m.bodyTilt))°  align. \(m.alignmentDeviation.map { "\(Int($0))°" } ?? "–")")
+            }
+            if let rep = model.lastRep {
+                Text("dernière : \(rep.isValid ? "✓" : "✗") \(rep.formScore) pts \(rep.allFaults.map(\.rawValue).joined(separator: ","))")
+            }
         }
         .font(.system(.caption, design: .monospaced))
         .padding(10)
