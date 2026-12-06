@@ -25,16 +25,21 @@ bench/               manifeste d'exemple pour le banc de test (les vidéos ne so
 
 ### Lancer l'app sur un iPhone
 
-Prérequis : un Mac avec Xcode 16 ou plus récent, un iPhone sous iOS 18.
+Prérequis : un Mac avec **Xcode 16 ou plus récent** (App Store), qui demande macOS 14.5 ou plus, et un iPhone sous iOS 18.
 
 ```bash
-brew install xcodegen
-cd PushUpApp
-xcodegen generate
-open PushUp.xcodeproj
+git clone https://github.com/hadhok/pushup.git
+cd pushup
+git checkout claude/busy-rubin-yy4xwe
+open PushUpApp/PushUp.xcodeproj
 ```
 
-Dans Xcode : cible **PushUp** > *Signing & Capabilities* > choisir votre équipe (un compte Apple gratuit suffit), brancher l'iPhone, puis ▶︎.
+Le projet Xcode est généré automatiquement par la CI à partir de `PushUpApp/project.yml` : XcodeGen n'est pas
+nécessaire sur votre Mac (seulement pour modifier `project.yml` en local).
+
+Dans Xcode : cible **PushUp** > *Signing & Capabilities* > choisir votre équipe (un compte Apple gratuit suffit),
+brancher l'iPhone, le sélectionner en haut de la fenêtre, puis ▶︎. Sur l'iPhone, il faut activer le *Mode développeur*
+(Réglages > Confidentialité et sécurité) et faire confiance au certificat (Réglages > Général > VPN et gestion de l'appareil).
 
 Utilisation :
 1. Posez l'iPhone **debout au sol, de profil**, à 1,5–2,5 m (portrait ou paysage). Tout le corps doit être visible.
