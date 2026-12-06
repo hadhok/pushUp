@@ -18,7 +18,7 @@ public struct PoseDetectionResult: Sendable {
 public final class VisionPoseDetector {
     private let request = VNDetectHumanBodyPoseRequest()
 
-    nonisolated(unsafe) static let jointMapping: [VNHumanBodyPoseObservation.JointName: Joint] = [
+    static let jointMapping: [VNHumanBodyPoseObservation.JointName: Joint] = [
         .nose: .nose,
         .leftShoulder: .leftShoulder, .rightShoulder: .rightShoulder,
         .leftElbow: .leftElbow, .rightElbow: .rightElbow,

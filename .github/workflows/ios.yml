@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: swift test
+        shell: bash
         run: |
           set -o pipefail
           swift test --package-path PushUpCore 2>&1 | tee test.log
