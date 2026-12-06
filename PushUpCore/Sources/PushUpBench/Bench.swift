@@ -94,18 +94,6 @@ func fmt(_ v: Double?, _ digits: Int = 1) -> String {
     return String(format: "%.\(digits)f", v)
 }
 
-func describe(_ events: [RepCounterEvent]) -> String {
-    events.map { event in
-        switch event {
-        case .ready: return "ready"
-        case .paused(let r): return "paused:\(r.rawValue)"
-        case .rep(let r):
-            let faults = r.allFaults.map(\.rawValue).joined(separator: "+")
-            return (r.isValid ? "valid" : "rejected") + (faults.isEmpty ? "" : "(\(faults))")
-        }
-    }.joined(separator: " ")
-}
-
 func run(video: Manifest.Video, baseURL: URL, options: Options) async throws -> VideoResult {
     let url = URL(fileURLWithPath: video.file, relativeTo: baseURL)
     let asset = AVURLAsset(url: url)
@@ -125,8 +113,8 @@ func run(video: Manifest.Video, baseURL: URL, options: Options) async throws -> 
     reader.startReading()
 
     let detector = VisionPoseDetector()
-    var pipeline = PushUpPipeline(strictness: video.strictness ?? .standard)
-    var csv = "t,persons,side,elbow,alignment,tilt,knee,shoulder_h,horizontal,phase,valid,rejected,events\n"
+    var pipeline = SimplePushUpPipeline()
+    var csv = "t,persons,turn,head_y,threshold,phase,count,rep\n"
     var lastProcessed = -Double.infinity
     var frames = 0
     let clock = ContinuousClock()
@@ -143,12 +131,10 @@ func run(video: Manifest.Video, baseURL: URL, options: Options) async throws -> 
         let out = pipeline.process(detection.frame, at: t)
 
         if options.csvDirectory != nil {
-            let m = out.metrics
             csv += [
-                fmt(t, 3), "\(detection.personCount)", m?.side.rawValue ?? "",
-                fmt(m?.elbowAngle), fmt(m?.alignmentDeviation), fmt(m?.bodyTilt), fmt(m?.kneeAngle),
-                fmt(m?.normalizedShoulderHeight, 3), out.isHorizontal ? "1" : "0", out.phase.rawValue,
-                "\(out.validCount)", "\(out.rejectedCount)", describe(out.events),
+                fmt(t, 3), "\(detection.personCount)", detector.currentTurn.rawValue,
+                fmt(out.signal), fmt(out.threshold), out.phase.rawValue,
+                "\(out.count)", out.repCompleted ? "1" : "0",
             ].joined(separator: ",") + "\n"
         }
     }
@@ -166,9 +152,9 @@ func run(video: Manifest.Video, baseURL: URL, options: Options) async throws -> 
     return VideoResult(
         name: video.file,
         expectedValid: video.expectedValid,
-        countedValid: pipeline.counter.validCount,
-        expectedRejected: video.expectedRejected,
-        countedRejected: pipeline.counter.rejectedCount,
+        countedValid: pipeline.counter.count,
+        expectedRejected: nil,
+        countedRejected: 0,
         frames: frames,
         processingFPS: seconds > 0 ? Double(frames) / seconds : 0
     )
@@ -209,17 +195,16 @@ struct Bench {
         }
 
         func pad(_ s: String, _ n: Int) -> String { s.count >= n ? s : s + String(repeating: " ", count: n - s.count) }
-        print(pad("Vidéo", 36) + pad("Valides (att./compt.)", 24) + pad("Rejetées (att./compt.)", 24) + "Images  img/s")
+        print(pad("Vidéo", 36) + pad("Pompes (attendu / compté)", 28) + pad("Images", 8) + "img/s")
         for r in results {
             if let error = r.error {
                 print(pad(r.name, 36) + "ERREUR : \(error)")
                 continue
             }
             let mark = r.absoluteError == 0 ? "✓" : "✗"
-            let rejected = "\(r.expectedRejected.map(String.init) ?? "-") / \(r.countedRejected)"
             print(
-                pad(r.name, 36) + pad("\(mark) \(r.expectedValid) / \(r.countedValid)", 24)
-                    + pad(rejected, 24) + pad("\(r.frames)", 8) + fmt(r.processingFPS, 0)
+                pad(r.name, 36) + pad("\(mark) \(r.expectedValid) / \(r.countedValid)", 28)
+                    + pad("\(r.frames)", 8) + fmt(r.processingFPS, 0)
             )
         }
 

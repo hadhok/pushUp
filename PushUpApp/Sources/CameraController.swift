@@ -4,9 +4,11 @@ import QuartzCore
 
 /// Ce que la caméra renvoie à l'interface pour chaque image traitée.
 struct FrameUpdate {
-    var output: PipelineOutput
+    var output: SimplePipelineOutput
     var personCount: Int
     var processingFPS: Double
+    /// Rotation de secours utilisée par la détection (corps à l'horizontale).
+    var turn: QuarterTurn
 }
 
 /// Capture vidéo + détection Vision + pipeline de comptage.
@@ -31,7 +33,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     // Accédés uniquement depuis videoQueue.
     private let detector = VisionPoseDetector()
-    private var pipeline = PushUpPipeline()
+    private var pipeline = SimplePushUpPipeline()
     private var frameTimes: [CFTimeInterval] = []
 
     override init() {
@@ -68,10 +70,6 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     func resetCount() {
         videoQueue.async { self.pipeline.reset() }
-    }
-
-    func setStrictness(_ strictness: Strictness) {
-        videoQueue.async { self.pipeline.strictness = strictness }
     }
 
     // MARK: - Configuration
@@ -164,6 +162,11 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         frameTimes.append(now)
         frameTimes.removeAll { now - $0 > 1 }
 
-        onUpdate?(FrameUpdate(output: result, personCount: detection?.personCount ?? 0, processingFPS: Double(frameTimes.count)))
+        onUpdate?(FrameUpdate(
+            output: result,
+            personCount: detection?.personCount ?? 0,
+            processingFPS: Double(frameTimes.count),
+            turn: detector.currentTurn
+        ))
     }
 }

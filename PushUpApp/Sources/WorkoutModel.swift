@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import PushUpCore
 
-/// État de l'écran de séance, alimenté par `CameraController`.
+/// État de l'écran de séance, alimenté par `CameraController`. Comptage simple, sans contrôle de la technique.
 @MainActor
 @Observable
 final class WorkoutModel {
@@ -10,28 +10,21 @@ final class WorkoutModel {
 
     var access: CameraAccess = .unknown
 
-    var validCount = 0
-    var rejectedCount = 0
-    var phase: RepPhase = .waiting
-    var status: SessionStatus = .noPerson
-    /// Dernier message de correction affiché.
-    var feedback: String?
-    /// Résultat de la dernière pompe (pour un flash vert / rouge).
-    var lastRep: RepResult?
+    var count = 0
+    var personVisible = false
+    var phase: MotionRepCounter.Phase = .idle
     var depth: Double?
     var pose: PoseFrame?
-    var metrics: ProfileMetrics?
     var personCount = 0
     var fps: Double = 0
-    var averageFormScore: Int?
+    var signal: Double?
+    var threshold: Double = 0
+    var turn: QuarterTurn = .none
 
     var showSkeleton = true
     var showDebug = false
     var voiceEnabled = true {
         didSet { coach.voiceEnabled = voiceEnabled }
-    }
-    var strictness: Strictness = .standard {
-        didSet { camera.setStrictness(strictness) }
     }
 
     @ObservationIgnored let camera = CameraController()
@@ -65,77 +58,35 @@ final class WorkoutModel {
 
     func reset() {
         camera.resetCount()
-        coach.resetFeedbackHistory()
-        validCount = 0
-        rejectedCount = 0
-        feedback = nil
-        lastRep = nil
-        averageFormScore = nil
-        scores = []
+        count = 0
     }
 
     func switchCamera() {
         camera.switchCamera()
-        reset()
+        count = 0
     }
 
     // MARK: - Mise à jour
 
-    @ObservationIgnored private var scores: [Int] = []
+    var statusMessage: String {
+        personVisible ? "Faites vos pompes" : "Placez-vous dans le champ de la caméra"
+    }
 
     private func apply(_ update: FrameUpdate) {
         let out = update.output
         pose = out.pose
-        metrics = out.metrics
+        personVisible = out.signal != nil
         depth = out.depthProgress
         phase = out.phase
-        validCount = out.validCount
-        rejectedCount = out.rejectedCount
+        count = out.count
         personCount = update.personCount
         fps = update.processingFPS
+        signal = out.signal
+        threshold = out.threshold
+        turn = update.turn
 
-        let newStatus = SessionStatus.from(out, personCount: update.personCount)
-        if newStatus != status {
-            status = newStatus
-            announce(newStatus)
-        }
-
-        for event in out.events {
-            switch event {
-            case .ready:
-                feedback = nil
-                coach.say("C'est parti", interrupt: true)
-            case .rep(let rep):
-                lastRep = rep
-                if rep.isValid {
-                    scores.append(rep.formScore)
-                    averageFormScore = scores.reduce(0, +) / scores.count
-                    coach.announceRep(out.validCount)
-                    if let warning = rep.warnings.first {
-                        feedback = warning.feedback
-                        coach.correct(warning)
-                    } else {
-                        feedback = nil
-                    }
-                } else {
-                    let fault = rep.rejectionFaults.first
-                    feedback = fault.map { "Non comptée : \($0.feedback.lowercased())" }
-                    coach.announceRejected(fault)
-                }
-            case .paused:
-                break // annoncé via le changement de statut
-            }
-        }
-    }
-
-    private func announce(_ status: SessionStatus) {
-        switch status {
-        case .paused(.lostTracking), .multiplePeople:
-            coach.say(status.message)
-        case .paused:
-            if validCount > 0 { coach.say("Série en pause. \(validCount) pompes.") }
-        default:
-            break
+        if out.repCompleted {
+            coach.announceRep(out.count)
         }
     }
 }

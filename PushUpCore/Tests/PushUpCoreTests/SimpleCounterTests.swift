@@ -1,0 +1,142 @@
+import XCTest
+@testable import PushUpCore
+
+final class QuarterTurnTests: XCTestCase {
+    func testRoundTrip() {
+        for turn in QuarterTurn.allCases {
+            for (x, y) in [(0.1, 0.2), (0.9, 0.3), (0.5, 0.5), (0, 1)] {
+                let r = turn.rotate(x: x, y: y)
+                let back = turn.unrotate(x: r.x, y: r.y)
+                XCTAssertEqual(back.x, x, accuracy: 1e-12)
+                XCTAssertEqual(back.y, y, accuracy: 1e-12)
+            }
+        }
+    }
+
+    func testClockwiseMovesTopRightToBottomRight() {
+        let r = QuarterTurn.clockwise.rotate(x: 1, y: 1)
+        XCTAssertEqual(r.x, 1)
+        XCTAssertEqual(r.y, 0)
+    }
+
+    func testCounterClockwiseMovesTopRightToTopLeft() {
+        let r = QuarterTurn.counterClockwise.rotate(x: 1, y: 1)
+        XCTAssertEqual(r.x, 0)
+        XCTAssertEqual(r.y, 1)
+    }
+}
+
+final class MotionRepCounterTests: XCTestCase {
+    /// Hauteur de tête : maintien en haut, puis `reps` oscillations de `amplitude` px (image de 1000 px de haut).
+    private func headTrack(
+        reps: Int, amplitude: Double = 150, base: Double = 500, repDuration: Double = 1.4,
+        holdBefore: Double = 1.0, amplitudeEnd: Double? = nil, noise: Double = 0, fps: Double = 30
+    ) -> [(t: Double, y: Double)] {
+        var rng = SeededGenerator(seed: 7)
+        var out: [(t: Double, y: Double)] = []
+        var t = 0.0
+        let dt = 1 / fps
+        func jitter() -> Double { noise > 0 ? Double.random(in: -noise...noise, using: &rng) : 0 }
+        while t < holdBefore {
+            out.append((t, base + jitter()))
+            t += dt
+        }
+        for i in 0..<reps {
+            var a = amplitude
+            if let end = amplitudeEnd { a = amplitude + (end - amplitude) * Double(i) / Double(max(1, reps - 1)) }
+            let start = t
+            while t < start + repDuration {
+                let phase = (t - start) / repDuration
+                out.append((t, base - a * (0.5 - 0.5 * cos(2 * .pi * phase)) + jitter()))
+                t += dt
+            }
+        }
+        let end = t
+        while t < end + 1 {
+            out.append((t, base + jitter()))
+            t += dt
+        }
+        return out
+    }
+
+    private func count(_ track: [(t: Double, y: Double?)]) -> Int {
+        var counter = MotionRepCounter()
+        for s in track { _ = counter.process(s.y, referenceLength: 1000, at: s.t) }
+        return counter.count
+    }
+
+    private func count(_ track: [(t: Double, y: Double)]) -> Int {
+        count(track.map { (t: $0.t, y: Optional($0.y)) })
+    }
+
+    func testCountsReps() {
+        XCTAssertEqual(count(headTrack(reps: 10)), 10)
+    }
+
+    func testCountsNoisyReps() {
+        XCTAssertEqual(count(headTrack(reps: 12, noise: 6)), 12)
+    }
+
+    func testIgnoresSmallMovements() {
+        XCTAssertEqual(count(headTrack(reps: 10, amplitude: 25, noise: 4)), 0)
+    }
+
+    func testCountsWhenAmplitudeDecreasesWithFatigue() {
+        XCTAssertEqual(count(headTrack(reps: 15, amplitude: 180, amplitudeEnd: 90)), 15)
+    }
+
+    func testFastReps() {
+        XCTAssertEqual(count(headTrack(reps: 10, repDuration: 0.7)), 10)
+    }
+
+    func testGettingIntoPositionAndStandingUpDoNotCount() {
+        // Debout (tête à 900), descente en position (500), 5 pompes, puis on se relève.
+        var track: [(t: Double, y: Double)] = []
+        var t = 0.0
+        let dt = 1 / 30.0
+        while t < 1 { track.append((t, 900)); t += dt }
+        let downStart = t
+        while t < downStart + 1.5 { track.append((t, 900 - 400 * (t - downStart) / 1.5)); t += dt }
+        let offset = t
+        for s in headTrack(reps: 5) { track.append((offset + s.t, s.y)) }
+        t = track.last!.t + dt
+        let upStart = t
+        while t < upStart + 1.5 { track.append((t, 500 + 400 * (t - upStart) / 1.5)); t += dt }
+        while t < upStart + 3 { track.append((t, 900)); t += dt }
+        XCTAssertEqual(count(track), 5)
+    }
+
+    func testBriefLossKeepsCounting() {
+        let track = headTrack(reps: 6).map { s -> (t: Double, y: Double?) in
+            (s.t, (s.t > 3.0 && s.t < 3.4) ? nil : s.y)
+        }
+        XCTAssertEqual(count(track), 6)
+    }
+
+    func testLongLossThenResumeAccumulates() {
+        var track: [(t: Double, y: Double?)] = headTrack(reps: 3).map { ($0.t, Optional($0.y)) }
+        let end = track.last!.t
+        for i in 1...120 { track.append((end + Double(i) / 30, nil)) }
+        let offset = end + 4.1
+        track += headTrack(reps: 4, base: 600).map { (offset + $0.t, Optional($0.y)) }
+        XCTAssertEqual(count(track), 7)
+    }
+
+    func testPipelineWithSyntheticPose() {
+        var pipeline = SimplePushUpPipeline()
+        for s in Synthetic.elbowTrack(reps: 8) {
+            _ = pipeline.process(Synthetic.profilePose(t: s.t, elbowAngle: s.elbow), at: s.t)
+        }
+        XCTAssertEqual(pipeline.counter.count, 8)
+    }
+
+    func testHeadSignalSurvivesMissingNose() throws {
+        var signal = HeadHeightSignal()
+        let full = Synthetic.profilePose(t: 0, elbowAngle: 170, otherSideConfidence: 0.9)
+        let a = try XCTUnwrap(signal.value(for: full))
+        var partial = full
+        partial.keypoints[.nose] = nil
+        let b = try XCTUnwrap(signal.value(for: partial))
+        XCTAssertEqual(a, b, accuracy: 1e-9)
+    }
+}

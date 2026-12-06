@@ -31,7 +31,7 @@ private struct PermissionView: View {
                 .foregroundStyle(.green)
             Text("Comptage par caméra")
                 .font(.title.bold())
-            Text("Posez l'iPhone au sol, de profil, à 1,5 – 2,5 m. La caméra compte vos pompes et vérifie votre position.\n\nLes images sont analysées sur l'iPhone et ne sont jamais enregistrées.")
+            Text("Posez l'iPhone de façon à voir votre tête et vos épaules, de profil ou de face. La caméra compte vos pompes.\n\nLes images sont analysées sur l'iPhone et ne sont jamais enregistrées.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Button("Autoriser la caméra", action: onRequest)

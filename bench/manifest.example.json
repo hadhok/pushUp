@@ -1,29 +1,8 @@
 {
   "videos": [
-    {
-      "file": "videos/profil_gauche_01.mov",
-      "expectedValid": 12,
-      "expectedRejected": 0,
-      "strictness": "standard",
-      "notes": "Profil gauche, 2 m, lumière du jour, 12 pompes propres"
-    },
-    {
-      "file": "videos/profil_droite_amplitude_partielle.mov",
-      "expectedValid": 5,
-      "expectedRejected": 5,
-      "notes": "Alternance pompe complète / demi-pompe"
-    },
-    {
-      "file": "videos/profil_gauche_hanches_basses.mov",
-      "expectedValid": 0,
-      "expectedRejected": 8,
-      "notes": "Dos creux volontaire"
-    },
-    {
-      "file": "videos/faux_positif_assis_debout.mov",
-      "expectedValid": 0,
-      "expectedRejected": 0,
-      "notes": "S'approche du téléphone, s'assoit, se relève, sans faire de pompes"
-    }
+    { "file": "videos/profil_portrait_01.mov", "expectedValid": 12, "notes": "Profil, iPhone en portrait, 2 m" },
+    { "file": "videos/face_paysage_01.mov", "expectedValid": 15, "notes": "De face, iPhone au sol en paysage, 1 m" },
+    { "file": "videos/rapides_01.mov", "expectedValid": 20, "notes": "Pompes rapides" },
+    { "file": "videos/sans_pompes.mov", "expectedValid": 0, "notes": "S'approche, s'assoit, se relève, sans pompes" }
   ]
 }

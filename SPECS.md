@@ -141,6 +141,11 @@ Chaque demande est précédée d'un écran qui explique pourquoi la permission e
 
 ## 5. Détection des pompes par caméra (cœur de l'app)
 
+> **Décision (décembre 2026)** : après le premier essai sur iPhone, le contrôle de la technique (§5.3 à §5.6) est jugé
+> trop contraignant. L'app compte désormais **uniquement le nombre de pompes** : une descente puis une remontée de la
+> tête et des épaules, d'amplitude suffisante (seuil adaptatif), sans position imposée, de profil ou de face.
+> Les sections ci-dessous restent comme référence pour un éventuel mode « strict » optionnel.
+
 ### 5.1 Placement supporté
 L'app gère **deux positions** et **détecte automatiquement** laquelle est utilisée.
 

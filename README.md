@@ -4,7 +4,12 @@ Spécifications complètes : [SPECS.md](SPECS.md).
 
 ## État : étape 0 — prototype de détection
 
-Ce prototype valide le cœur de l'app : **compter les pompes avec la caméra, en mode Profil, et vérifier la forme.**
+Ce prototype valide le cœur de l'app : **compter les pompes avec la caméra.**
+
+Comptage **simple, sans contrôle de la technique** (décision de décembre 2026) : l'app suit la hauteur de la tête et
+des épaules ; chaque descente suivie d'une remontée compte pour une pompe. Pas de position imposée : de profil ou de face,
+iPhone en portrait ou en paysage. Si l'outil d'Apple ne repère pas la personne à l'horizontale, l'image est pivotée
+d'un quart de tour avant une nouvelle tentative.
 
 ```
 PushUpCore/          Package Swift indépendant de l'interface
@@ -13,8 +18,10 @@ PushUpCore/          Package Swift indépendant de l'interface
     BodyPose.swift           points du corps, PoseFrame
     OneEuroFilter.swift      lissage des points (filtre One-Euro)
     ProfileAnalyzer.swift    choix du côté visible, angle du coude, alignement, inclinaison
-    RepCounter.swift         machine à états + validation de la forme + score (§5.5–5.6)
-    PushUpPipeline.swift     lissage → analyse → comptage
+    MotionRepCounter.swift   comptage simple (hauteur tête/épaules) + SimplePushUpPipeline ← utilisé par l'app
+    QuarterTurn.swift        rotation de secours pour la détection
+    RepCounter.swift         comptage avec contrôle de la forme (§5.5–5.6), non utilisé pour l'instant
+    PushUpPipeline.swift     pipeline avec contrôle de la forme, non utilisé pour l'instant
     SessionStatus.swift      texte d'état affiché
     VisionPoseDetector.swift Vision (VNDetectHumanBodyPoseRequest) → PoseFrame (Apple uniquement)
   Sources/PushUpBench/       banc de test : vidéos annotées → précision du comptage (macOS)
@@ -42,10 +49,9 @@ brancher l'iPhone, le sélectionner en haut de la fenêtre, puis ▶︎. Sur l'i
 (Réglages > Confidentialité et sécurité) et faire confiance au certificat (Réglages > Général > VPN et gestion de l'appareil).
 
 Utilisation :
-1. Posez l'iPhone **debout au sol, de profil**, à 1,5–2,5 m (portrait ou paysage). Tout le corps doit être visible.
-2. Mettez-vous en planche, **bras tendus**, et tenez 1 s → « C'est parti ».
-3. Faites vos pompes. Chaque pompe validée est annoncée ; une pompe non comptée est signalée avec la raison.
-4. Le menu ⚙︎ permet de changer la sévérité (souple / standard / stricte) et d'afficher les infos de débogage (angles en direct, images/s).
+1. Posez l'iPhone pour qu'il voie au moins votre tête et vos épaules (de profil ou de face, portrait ou paysage).
+2. Faites vos pompes : le compteur avance à chaque remontée et la voix annonce le nombre.
+3. Le bouton 🐞 affiche les infos de débogage (images/s, hauteur de la tête, seuil, rotation utilisée).
 
 ### Tests unitaires
 
@@ -65,7 +71,7 @@ swift run --package-path PushUpCore -c release pushup-bench bench/manifest.json 
 
 Le banc affiche, pour chaque vidéo, le nombre attendu / compté, puis la précision globale (objectif : ≥ 95 %).
 L'option `--csv` écrit, image par image, les angles, la phase et les événements : pratique pour comprendre une erreur
-et ajuster les seuils (`RepCounter.Config`, `Strictness.thresholds`).
+et ajuster les seuils (`MotionRepCounter.Config`).
 
 Vidéos utiles à collecter : profil gauche / droite, portrait / paysage, plusieurs distances, lumière du jour et du soir,
 vêtements amples, pompes partielles, dos creux, fesses hautes, genoux au sol, et des séquences **sans** pompes
@@ -78,7 +84,7 @@ pour le simulateur iOS à chaque modification.
 
 ### Limites connues du prototype
 
-- Mode Profil uniquement (le mode Face viendra à l'étape 4).
+- Pas de contrôle de la technique : un mouvement de haut en bas de la tête suffisamment ample est compté.
 - Pas encore de séance structurée, d'historique ni de programme (étapes 1 et 2).
 - Les seuils sont ceux des specs ; ils doivent être ajustés avec le banc de test sur de vraies vidéos.
 - L'app est compilée en mode de langage Swift 5 pour le prototype (le package `PushUpCore` est en Swift 6).
