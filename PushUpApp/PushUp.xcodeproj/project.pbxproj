@@ -27,11 +27,11 @@
 		759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechCoach.swift; sourceTree = "<group>"; };
 		774C25904BF6556E11682C31 /* PushUpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushUpApp.swift; sourceTree = "<group>"; };
 		7EBBAD43F08695A8A3806068 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
+		A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutModel.swift; sourceTree = "<group>"; };
 		C06020730396A4D43FFCE5BB /* PushUp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PushUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9204D0C2E960D1378D62A17 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		F8BEBE4C46D7F07C726997DA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		"TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +49,7 @@
 		04ADC7C8076886DB4DA8FE1D = {
 			isa = PBXGroup;
 			children = (
+				CFE552CC048328734F34149A /* Config */,
 				DF19CA8319C015C6FB2E9CD2 /* Packages */,
 				6F7165E1AD07647A352AF370 /* Sources */,
 				8ED34428D76856633A189EE2 /* Products */,
@@ -79,20 +80,20 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		CFE552CC048328734F34149A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		DF19CA8319C015C6FB2E9CD2 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
 				6385A0EEFBFF0BBD9D3A5C0B /* PushUpCore */,
 			);
 			name = Packages;
-			sourceTree = "<group>";
-		};
-		"TEMP_45693676-3BA5-4334-9723-D881EA5FAC72" /* PushUpApp */ = {
-			isa = PBXGroup;
-			children = (
-				"TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */,
-			);
-			path = PushUpApp;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -186,7 +187,7 @@
 /* Begin XCBuildConfiguration section */
 		4FA29AC0924A6DC750104BB3 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */;
+			baseConfigurationReference = A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -208,7 +209,7 @@
 		};
 		653C31397E24FB1B152B41D2 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */;
+			baseConfigurationReference = A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
