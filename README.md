@@ -11,7 +11,7 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   choisi sur la carte ou par adresse).
 - **Étape 3 — motivation et analyse** : calibrage automatique du comptage (amplitude apprise et mémorisée par mode,
   avec repli automatique si l'iPhone est placé autrement), Live Activity (écran verrouillé et Dynamic Island :
-  compteur, série, compte à rebours du repos), défis (semaine, mois, record) et 39 badges, analyse de fin de séance
+  compteur, série, compte à rebours du repos), défis (semaine, mois, record) et 33 badges, analyse de fin de séance
   (rythme, fatigue, amplitude, pauses, score de forme) visible aussi dans l'historique. Mode Technique : angle
   « bras tendus » calibré sur la personne et liste des conditions de départ à l'écran.
 - **Trois modes de détection** : *À distance* (comptage simple), *Au sol* (iPhone posé sous la tête, caméra avant,
