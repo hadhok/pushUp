@@ -7,7 +7,12 @@ struct WorkoutSessionView: View {
     let onFinish: (Int, Date, TimeInterval) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var model = WorkoutModel()
+    @State private var model: WorkoutModel
+
+    init(mode: DetectionMode, onFinish: @escaping (Int, Date, TimeInterval) -> Void) {
+        self.onFinish = onFinish
+        _model = State(initialValue: WorkoutModel(mode: mode))
+    }
 
     var body: some View {
         Group {

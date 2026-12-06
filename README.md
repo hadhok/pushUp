@@ -67,8 +67,14 @@ conflits au prochain `git pull`.
 Brancher l'iPhone, le sélectionner en haut de la fenêtre, puis ▶︎. Sur l'iPhone, il faut activer le *Mode développeur*
 (Réglages > Confidentialité et sécurité) et faire confiance au certificat (Réglages > Général > VPN et gestion de l'appareil).
 
+Deux modes, à choisir dans l'onglet *Aujourd'hui* avant de commencer :
+- **À distance** : l'iPhone, posé à 1–2 m, suit la hauteur de la tête et des épaules.
+- **Au sol** : l'iPhone est posé à plat sous la tête, écran vers le haut ; la caméra avant mesure la taille du visage
+  (il grossit quand on descend). Un accéléromètre ne fonctionnerait pas ici : posé au sol, le téléphone ne bouge pas.
+
 Utilisation :
-1. Posez l'iPhone pour qu'il voie au moins votre tête et vos épaules (de profil ou de face, portrait ou paysage).
+1. Mode *À distance* : posez l'iPhone pour qu'il voie au moins votre tête et vos épaules (profil ou face, portrait ou paysage).
+   Mode *Au sol* : posez-le à plat sous votre visage.
 2. Faites vos pompes : le compteur avance à chaque remontée et la voix annonce le nombre.
 3. Le bouton 🐞 affiche les infos de débogage (images/s, hauteur de la tête, seuil, rotation utilisée).
 

@@ -35,6 +35,31 @@ enum SettingsKey {
     static let remindersEnabled = "remindersEnabled"
     /// Minutes depuis minuit.
     static let reminderMinutes = "reminderMinutes"
+    static let detectionMode = "detectionMode"
+}
+
+/// Façon de compter pendant une séance.
+enum DetectionMode: String, CaseIterable, Identifiable {
+    /// iPhone posé à distance (de profil ou de face) : suivi de la tête et des épaules.
+    case body
+    /// iPhone posé à plat au sol sous la tête : taille du visage vue par la caméra avant.
+    case floor
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .body: "À distance"
+        case .floor: "Au sol"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .body: "Posez l'iPhone debout, à 1–2 m, pour qu'il voie votre tête et vos épaules."
+        case .floor: "Posez l'iPhone à plat au sol, écran vers le haut, sous votre tête."
+        }
+    }
 }
 
 enum Defaults {

@@ -13,7 +13,7 @@ struct WorkoutView: View {
             CameraPreview(previewLayer: model.camera.previewLayer)
                 .ignoresSafeArea()
 
-            if model.showSkeleton, let pose = model.pose {
+            if model.mode == .body, model.showSkeleton, let pose = model.pose {
                 SkeletonOverlay(pose: pose, trackedSide: nil)
                     .ignoresSafeArea()
             }
@@ -154,7 +154,8 @@ private struct DebugPanel: View {
             Text("img/s : \(Int(model.fps))  personnes : \(model.personCount)")
             Text("rotation : \(model.turn.rawValue)")
             Text("phase : \(model.phase.rawValue)")
-            Text("hauteur tête : \(model.signal.map { "\(Int($0)) px" } ?? "–")")
+            Text("mode : \(model.mode.label)")
+            Text("\(model.mode == .floor ? "distance visage" : "hauteur tête") : \(model.signal.map { "\(Int($0))" } ?? "–")")
             Text("seuil : \(Int(model.threshold)) px")
         }
         .font(.system(.caption, design: .monospaced))

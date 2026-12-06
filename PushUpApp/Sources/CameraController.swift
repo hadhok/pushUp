@@ -19,6 +19,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     let session = AVCaptureSession()
     let previewLayer: AVCaptureVideoPreviewLayer
 
+    let mode: DetectionMode
     var onUpdate: ((FrameUpdate) -> Void)?
     private(set) var position: AVCaptureDevice.Position = .front
 
@@ -34,9 +35,12 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     // Accédés uniquement depuis videoQueue.
     private let detector = VisionPoseDetector()
     private var pipeline = SimplePushUpPipeline()
+    private let faceDetector = VisionFaceDetector()
+    private var floorPipeline = FloorPushUpPipeline()
     private var frameTimes: [CFTimeInterval] = []
 
-    override init() {
+    init(mode: DetectionMode = .body) {
+        self.mode = mode
         previewLayer = AVCaptureVideoPreviewLayer(session: session)
         previewLayer.videoGravity = .resizeAspectFill
         super.init()
@@ -69,7 +73,10 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     func resetCount() {
-        videoQueue.async { self.pipeline.reset() }
+        videoQueue.async {
+            self.pipeline.reset()
+            self.floorPipeline.reset()
+        }
     }
 
     // MARK: - Configuration
@@ -154,19 +161,30 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
 
-        // Les images sont déjà orientées par la connexion (videoRotationAngle) : orientation .up.
-        let detection = try? detector.detect(pixelBuffer: pixelBuffer, orientation: .up, timestamp: timestamp)
-        let result = pipeline.process(detection?.frame, at: timestamp)
-
         let now = CACurrentMediaTime()
         frameTimes.append(now)
         frameTimes.removeAll { now - $0 > 1 }
 
-        onUpdate?(FrameUpdate(
-            output: result,
-            personCount: detection?.personCount ?? 0,
-            processingFPS: Double(frameTimes.count),
-            turn: detector.currentTurn
-        ))
+        switch mode {
+        case .body:
+            // Les images sont déjà orientées par la connexion (videoRotationAngle) : orientation .up.
+            let detection = try? detector.detect(pixelBuffer: pixelBuffer, orientation: .up, timestamp: timestamp)
+            let result = pipeline.process(detection?.frame, at: timestamp)
+            onUpdate?(FrameUpdate(
+                output: result,
+                personCount: detection?.personCount ?? 0,
+                processingFPS: Double(frameTimes.count),
+                turn: detector.currentTurn
+            ))
+        case .floor:
+            let faceSize = try? faceDetector.largestFaceSize(pixelBuffer: pixelBuffer)
+            let result = floorPipeline.process(faceSize: faceSize, at: timestamp)
+            onUpdate?(FrameUpdate(
+                output: result,
+                personCount: faceSize == nil ? 0 : 1,
+                processingFPS: Double(frameTimes.count),
+                turn: .none
+            ))
+        }
     }
 }

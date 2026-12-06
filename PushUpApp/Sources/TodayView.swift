@@ -20,6 +20,7 @@ struct TodayView: View {
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
     @AppStorage(SettingsKey.remindersEnabled) private var remindersEnabled = false
     @AppStorage(SettingsKey.reminderMinutes) private var reminderMinutes = Defaults.reminderMinutes
+    @AppStorage(SettingsKey.detectionMode) private var detectionMode = DetectionMode.body.rawValue
 
     @State private var showWorkout = false
     @State private var showManualEntry = false
@@ -63,7 +64,7 @@ struct TodayView: View {
             summary = pendingSummary
             pendingSummary = nil
         }) {
-            WorkoutSessionView { count, startedAt, duration in
+            WorkoutSessionView(mode: DetectionMode(rawValue: detectionMode) ?? .body) { count, startedAt, duration in
                 save(count: count, startedAt: startedAt, duration: duration)
             }
         }
@@ -177,6 +178,20 @@ struct TodayView: View {
     }
 
     private var startButton: some View {
+        VStack(spacing: 10) {
+            Picker("Position de l'iPhone", selection: $detectionMode) {
+                ForEach(DetectionMode.allCases) { Text($0.label).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            Text((DetectionMode(rawValue: detectionMode) ?? .body).hint)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            startButtonCore
+        }
+    }
+
+    private var startButtonCore: some View {
         Button {
             showWorkout = true
         } label: {

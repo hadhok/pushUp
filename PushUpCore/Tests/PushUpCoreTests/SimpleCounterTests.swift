@@ -140,3 +140,45 @@ final class MotionRepCounterTests: XCTestCase {
         XCTAssertEqual(a, b, accuracy: 1e-9)
     }
 }
+
+final class FloorPipelineTests: XCTestCase {
+    /// Distance tête–écran (cm) : 60 en haut, 12 en bas ; visage perdu sous `lostBelow` cm.
+    private func run(reps: Int, top: Double = 60, bottom: Double = 12, repDuration: Double = 1.5, lostBelow: Double = 0) -> Int {
+        var pipeline = FloorPushUpPipeline()
+        var t = 0.0
+        let dt = 1 / 30.0
+        func feed(_ distance: Double) {
+            // Un visage d'environ 15 cm de haut, champ de la caméra ~ 70° : taille ≈ 10 / distance.
+            let size = min(1.5, 10 / distance)
+            _ = pipeline.process(faceSize: distance < lostBelow ? nil : size, at: t)
+            t += dt
+        }
+        while t < 1 { feed(top) }
+        for _ in 0..<reps {
+            let start = t
+            while t < start + repDuration {
+                let phase = (t - start) / repDuration
+                feed(top - (top - bottom) * (0.5 - 0.5 * cos(2 * .pi * phase)))
+            }
+        }
+        let end = t
+        while t < end + 1 { feed(top) }
+        return pipeline.counter.count
+    }
+
+    func testCountsReps() {
+        XCTAssertEqual(run(reps: 10), 10)
+    }
+
+    func testCountsWhenFaceIsLostAtTheBottom() {
+        XCTAssertEqual(run(reps: 10, lostBelow: 20), 10)
+    }
+
+    func testIgnoresSmallHeadMovements() {
+        XCTAssertEqual(run(reps: 10, top: 60, bottom: 57), 0)
+    }
+
+    func testDistanceProxyIsInverselyProportional() {
+        XCTAssertEqual(FloorPushUpPipeline.distanceProxy(faceSize: 0.2) * 2, FloorPushUpPipeline.distanceProxy(faceSize: 0.1), accuracy: 1e-9)
+    }
+}

@@ -120,4 +120,25 @@ public final class VisionPoseDetector {
         return (maxX - minX) * (maxY - minY)
     }
 }
+
+/// Détection de visage pour le mode « au sol ».
+public final class VisionFaceDetector {
+    private let request = VNDetectFaceRectanglesRequest()
+
+    public init() {}
+
+    /// Taille du plus grand visage : côté le plus long de sa boîte, en fraction du plus petit côté de l'image
+    /// (indépendant de l'orientation du téléphone). nil si aucun visage.
+    public func largestFaceSize(pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up) throws -> Double? {
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: orientation, options: [:])
+        try handler.perform([request])
+        let width = Double(CVPixelBufferGetWidth(pixelBuffer))
+        let height = Double(CVPixelBufferGetHeight(pixelBuffer))
+        let shortSide = min(width, height)
+        guard shortSide > 0 else { return nil }
+        return (request.results ?? []).map { face in
+            max(Double(face.boundingBox.width) * width, Double(face.boundingBox.height) * height) / shortSide
+        }.max()
+    }
+}
 #endif

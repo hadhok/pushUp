@@ -29,10 +29,13 @@ final class WorkoutModel {
     /// Début de la séance.
     let startDate = Date()
 
-    @ObservationIgnored let camera = CameraController()
+    let mode: DetectionMode
+    @ObservationIgnored let camera: CameraController
     @ObservationIgnored private let coach = SpeechCoach()
 
-    init() {
+    init(mode: DetectionMode = .body) {
+        self.mode = mode
+        camera = CameraController(mode: mode)
         voiceEnabled = UserDefaults.standard.object(forKey: SettingsKey.voiceEnabled) as? Bool ?? true
         coach.voiceEnabled = voiceEnabled
         camera.onUpdate = { [weak self] update in
@@ -73,7 +76,11 @@ final class WorkoutModel {
     // MARK: - Mise à jour
 
     var statusMessage: String {
-        personVisible ? "Faites vos pompes" : "Placez-vous dans le champ de la caméra"
+        if personVisible { return "Faites vos pompes" }
+        switch mode {
+        case .body: return "Placez-vous dans le champ de la caméra"
+        case .floor: return "Placez votre visage au-dessus de l'iPhone"
+        }
     }
 
     private func apply(_ update: FrameUpdate) {
