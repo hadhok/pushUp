@@ -3,6 +3,7 @@
 .swiftpm/
 DerivedData/
 xcuserdata/
-*.xcodeproj
 bench/videos/
 bench/out/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/

@@ -1,0 +1,37 @@
+name: Projet Xcode
+
+# Régénère PushUpApp/PushUp.xcodeproj à partir de project.yml et le committe,
+# pour qu'on puisse ouvrir le projet dans Xcode sans installer XcodeGen.
+on:
+  push:
+    paths:
+      - "PushUpApp/**"
+      - ".github/workflows/xcodeproj.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xcodeproj-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: cd PushUpApp && xcodegen generate
+      - name: Commit si le projet a changé
+        run: |
+          git add -A PushUpApp/PushUp.xcodeproj
+          if git diff --cached --quiet; then
+            echo "::notice title=Projet Xcode::déjà à jour"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Regenerate PushUp.xcodeproj from project.yml"
+          git push
+          echo "::notice title=Projet Xcode::régénéré et committé"
