@@ -24,12 +24,12 @@ targets:
         product: PushUpCore
     scheme: {}
     configFiles:
-      Debug: Signing.xcconfig
-      Release: Signing.xcconfig
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.pushup.app
-        # L'équipe de signature (DEVELOPMENT_TEAM) se règle dans Local.xcconfig, voir Signing.xcconfig.
+        # L'équipe de signature (DEVELOPMENT_TEAM) se règle dans Local.xcconfig, voir Config/Signing.xcconfig.
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
