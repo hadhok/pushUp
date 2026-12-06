@@ -5,6 +5,8 @@ import UIKit
 /// Écran de séance : aperçu caméra, squelette, compteur géant. Aucune contrainte de technique.
 struct WorkoutView: View {
     @Bindable var model: WorkoutModel
+    /// Appelé quand l'utilisateur termine la séance.
+    var onFinish: () -> Void
 
     var body: some View {
         ZStack {
@@ -22,6 +24,17 @@ struct WorkoutView: View {
                 .allowsHitTesting(false)
 
             VStack(spacing: 12) {
+                HStack {
+                    Spacer()
+                    Button(action: onFinish) {
+                        Label("Terminer", systemImage: "checkmark")
+                            .font(.headline)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.orange, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
                 statusBanner
                 Spacer()
                 counter
@@ -39,7 +52,7 @@ struct WorkoutView: View {
 
             if model.showDebug {
                 VStack {
-                    Spacer().frame(height: 70)
+                    Spacer().frame(height: 120)
                     HStack {
                         DebugPanel(model: model)
                         Spacer()

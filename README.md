@@ -2,7 +2,14 @@
 
 Spécifications complètes : [SPECS.md](SPECS.md).
 
-## État : étape 0 — prototype de détection
+## État : étapes 0 et 1
+
+- **Étape 1 — suivi** : onglets *Aujourd'hui* (objectif du jour, série de jours avec jokers, semaine, lancement d'une
+  séance, ajout manuel), *Progrès* (graphiques 14 jours / 12 semaines, records, historique avec suppression) et
+  *Réglages* (objectif, rappel quotidien, voix, effacement des données). Données locales (SwiftData).
+- **Étape 0 — détection** : voir ci-dessous.
+
+### Détection (étape 0)
 
 Ce prototype valide le cœur de l'app : **compter les pompes avec la caméra.**
 
@@ -23,6 +30,7 @@ PushUpCore/          Package Swift indépendant de l'interface
     RepCounter.swift         comptage avec contrôle de la forme (§5.5–5.6), non utilisé pour l'instant
     PushUpPipeline.swift     pipeline avec contrôle de la forme, non utilisé pour l'instant
     SessionStatus.swift      texte d'état affiché
+    Stats.swift              totaux par jour/semaine, série de jours et jokers, records
     VisionPoseDetector.swift Vision (VNDetectHumanBodyPoseRequest) → PoseFrame (Apple uniquement)
   Sources/PushUpBench/       banc de test : vidéos annotées → précision du comptage (macOS)
   Tests/PushUpCoreTests/     tests unitaires sur données synthétiques

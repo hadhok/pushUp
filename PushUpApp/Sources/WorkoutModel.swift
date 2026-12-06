@@ -23,14 +23,18 @@ final class WorkoutModel {
 
     var showSkeleton = true
     var showDebug = false
-    var voiceEnabled = true {
+    var voiceEnabled: Bool {
         didSet { coach.voiceEnabled = voiceEnabled }
     }
+    /// Début de la séance.
+    let startDate = Date()
 
     @ObservationIgnored let camera = CameraController()
     @ObservationIgnored private let coach = SpeechCoach()
 
     init() {
+        voiceEnabled = UserDefaults.standard.object(forKey: SettingsKey.voiceEnabled) as? Bool ?? true
+        coach.voiceEnabled = voiceEnabled
         camera.onUpdate = { [weak self] update in
             Task { @MainActor in self?.apply(update) }
         }
