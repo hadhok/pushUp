@@ -10,6 +10,7 @@
 		0CF386E17DF6DB7E77447FE3 /* SpeechCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */; };
 		355A1D08FCECA353F5C7D399 /* SkeletonOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */; };
 		3C17E22534257BBD5982CF3A /* PushUpCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8FDC0B2D12774BE8C9F0AF /* PushUpCore */; };
+		597E6F80EC92ED1536792622 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F8BEBE4C46D7F07C726997DA /* Assets.xcassets */; };
 		59EDFAE3132EBBA4364E346B /* WorkoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */; };
 		71EA9244D7D9ED6FE95F776D /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589190DACA46B6B12EF731B0 /* CameraPreview.swift */; };
 		8A50193BA6775FF53D37F130 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBBAD43F08695A8A3806068 /* WorkoutView.swift */; };
@@ -29,6 +30,8 @@
 		BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutModel.swift; sourceTree = "<group>"; };
 		C06020730396A4D43FFCE5BB /* PushUp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PushUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9204D0C2E960D1378D62A17 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		F8BEBE4C46D7F07C726997DA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		"TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +58,7 @@
 		6F7165E1AD07647A352AF370 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				F8BEBE4C46D7F07C726997DA /* Assets.xcassets */,
 				75659B77D0F1C5CFBF095900 /* CameraController.swift */,
 				589190DACA46B6B12EF731B0 /* CameraPreview.swift */,
 				E9204D0C2E960D1378D62A17 /* ContentView.swift */,
@@ -83,6 +87,14 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
+		"TEMP_45693676-3BA5-4334-9723-D881EA5FAC72" /* PushUpApp */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */,
+			);
+			path = PushUpApp;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -91,6 +103,7 @@
 			buildConfigurationList = 3552B8FD98C412DD77BAD50F /* Build configuration list for PBXNativeTarget "PushUp" */;
 			buildPhases = (
 				2F67B00787AFC7F34533F223 /* Sources */,
+				F11EACA20E4154A6AA9CD432 /* Resources */,
 				5A300832CC1F7C7CD69FBBC0 /* Frameworks */,
 			);
 			buildRules = (
@@ -115,7 +128,6 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					BF3BCDF85DB6DD750441C790 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -142,6 +154,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		F11EACA20E4154A6AA9CD432 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				597E6F80EC92ED1536792622 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		2F67B00787AFC7F34533F223 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -163,14 +186,13 @@
 /* Begin XCBuildConfiguration section */
 		4FA29AC0924A6DC750104BB3 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
-				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes et à vérifier votre position. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -186,14 +208,13 @@
 		};
 		653C31397E24FB1B152B41D2 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_552F1AD7-44AF-49A2-BD3B-0EE02D01269F" /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
-				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes et à vérifier votre position. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
