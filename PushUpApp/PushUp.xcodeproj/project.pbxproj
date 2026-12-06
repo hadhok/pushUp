@@ -11,31 +11,67 @@
 		093596FA615CF2BBF9FD7FF2 /* ProgressScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0930AE10432D9BEE24EDAC05 /* ProgressScreen.swift */; };
 		0CF386E17DF6DB7E77447FE3 /* SpeechCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */; };
 		12112D77930FA299E36756F9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B623D934D8806D2642574B /* TodayView.swift */; };
+		280DF4C5A5EF960804E82073 /* WorkoutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410A9862EFA95A061A145792 /* WorkoutActivityAttributes.swift */; };
 		355A1D08FCECA353F5C7D399 /* SkeletonOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */; };
+		3925975F1B3FB010842EDAE3 /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48CE1221C6F80B5E7920CF0A /* WorkoutLiveActivity.swift */; };
 		3C17E22534257BBD5982CF3A /* PushUpCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8FDC0B2D12774BE8C9F0AF /* PushUpCore */; };
 		4256AB46B546CB7E7E5187E2 /* ProgramScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C629FAD6CEDFB7775A7D42 /* ProgramScreen.swift */; };
 		4FB7AF8C45BA6E42C478D5D0 /* ProgramStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7B14C2F3B7AE59216E54150 /* ProgramStore.swift */; };
 		597E6F80EC92ED1536792622 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F8BEBE4C46D7F07C726997DA /* Assets.xcassets */; };
 		59EDFAE3132EBBA4364E346B /* WorkoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */; };
+		5BB4CBFD60AC25191413FAA1 /* PushUpWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8F919AE57712FEAD1ED6ACA6 /* PushUpWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6558F0C1FE988D44490EF9AF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EF281BEEE690C12872DB84 /* Models.swift */; };
+		70FBEC6D1DA62D333E57EC1B /* WorkoutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410A9862EFA95A061A145792 /* WorkoutActivityAttributes.swift */; };
 		71EA9244D7D9ED6FE95F776D /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589190DACA46B6B12EF731B0 /* CameraPreview.swift */; };
 		7A8213063376BD3F33BB72CE /* RemindersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 637038AC7C3EE69908AF48A7 /* RemindersView.swift */; };
+		81DCCF2AD4B66872954CC956 /* AnalysisViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8CF05F25496C4339368003 /* AnalysisViews.swift */; };
 		8A50193BA6775FF53D37F130 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBBAD43F08695A8A3806068 /* WorkoutView.swift */; };
 		A24F97FF0B9D04022B5755A2 /* CameraController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75659B77D0F1C5CFBF095900 /* CameraController.swift */; };
+		A376B5E2B6EC6EA7D4C27928 /* BadgesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B3A1C03EE21E22257065F6 /* BadgesView.swift */; };
+		A866B31187FF9BCBB9EC319B /* AppAchievements.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE287CE272C3E5C1DC29C789 /* AppAchievements.swift */; };
 		B20D648FE35671F43AC5D662 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB0549443216C80359F9365 /* Reminders.swift */; };
 		B6188C2DE28E86CEECB8BB0C /* WorkoutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5018063B371EF9856F97BB5C /* WorkoutSessionView.swift */; };
 		D5BB28031130B4CA030BF10D /* PushUpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774C25904BF6556E11682C31 /* PushUpApp.swift */; };
 		F0037D920DC49F218AF1573B /* ManualEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6FD9DB48FFD363A9604B14C /* ManualEntryView.swift */; };
+		FCAC467E34B64E2DECE2DF95 /* LiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6245670518F4C4146F149A /* LiveActivityController.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1F162D5A68722F4A0E070752 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 147FE6B4A4FE0B27B6554255 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 346D5B758905651A9F837BCE;
+			remoteInfo = PushUpWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4ADD5CA753ADD24607989958 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5BB4CBFD60AC25191413FAA1 /* PushUpWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0930AE10432D9BEE24EDAC05 /* ProgressScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressScreen.swift; sourceTree = "<group>"; };
+		208B894256FA8D0348FE793C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		21EF281BEEE690C12872DB84 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		23C629FAD6CEDFB7775A7D42 /* ProgramScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramScreen.swift; sourceTree = "<group>"; };
 		2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkeletonOverlay.swift; sourceTree = "<group>"; };
+		410A9862EFA95A061A145792 /* WorkoutActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActivityAttributes.swift; sourceTree = "<group>"; };
 		4512E6BA090CCD8DF2A0C424 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		48CE1221C6F80B5E7920CF0A /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		5018063B371EF9856F97BB5C /* WorkoutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionView.swift; sourceTree = "<group>"; };
 		589190DACA46B6B12EF731B0 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
+		5E8CF05F25496C4339368003 /* AnalysisViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisViews.swift; sourceTree = "<group>"; };
 		637038AC7C3EE69908AF48A7 /* RemindersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersView.swift; sourceTree = "<group>"; };
 		6385A0EEFBFF0BBD9D3A5C0B /* PushUpCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PushUpCore; path = ../PushUpCore; sourceTree = SOURCE_ROOT; };
 		75659B77D0F1C5CFBF095900 /* CameraController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraController.swift; sourceTree = "<group>"; };
@@ -43,13 +79,17 @@
 		774C25904BF6556E11682C31 /* PushUpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushUpApp.swift; sourceTree = "<group>"; };
 		7DB0549443216C80359F9365 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		7EBBAD43F08695A8A3806068 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
+		8F919AE57712FEAD1ED6ACA6 /* PushUpWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PushUpWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8B623D934D8806D2642574B /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		B5B3A1C03EE21E22257065F6 /* BadgesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BadgesView.swift; sourceTree = "<group>"; };
 		B6FD9DB48FFD363A9604B14C /* ManualEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualEntryView.swift; sourceTree = "<group>"; };
 		BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutModel.swift; sourceTree = "<group>"; };
 		C06020730396A4D43FFCE5BB /* PushUp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PushUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7B14C2F3B7AE59216E54150 /* ProgramStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramStore.swift; sourceTree = "<group>"; };
+		CD6245670518F4C4146F149A /* LiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityController.swift; sourceTree = "<group>"; };
 		F8BEBE4C46D7F07C726997DA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FE287CE272C3E5C1DC29C789 /* AppAchievements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAchievements.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,7 +109,9 @@
 			children = (
 				CFE552CC048328734F34149A /* Config */,
 				DF19CA8319C015C6FB2E9CD2 /* Packages */,
+				A731BE8550B5C524D80101E0 /* Shared */,
 				6F7165E1AD07647A352AF370 /* Sources */,
+				7C408E4442F3A783DF7D8BA2 /* Widgets */,
 				8ED34428D76856633A189EE2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -77,9 +119,13 @@
 		6F7165E1AD07647A352AF370 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				5E8CF05F25496C4339368003 /* AnalysisViews.swift */,
+				FE287CE272C3E5C1DC29C789 /* AppAchievements.swift */,
 				F8BEBE4C46D7F07C726997DA /* Assets.xcassets */,
+				B5B3A1C03EE21E22257065F6 /* BadgesView.swift */,
 				75659B77D0F1C5CFBF095900 /* CameraController.swift */,
 				589190DACA46B6B12EF731B0 /* CameraPreview.swift */,
+				CD6245670518F4C4146F149A /* LiveActivityController.swift */,
 				B6FD9DB48FFD363A9604B14C /* ManualEntryView.swift */,
 				21EF281BEEE690C12872DB84 /* Models.swift */,
 				23C629FAD6CEDFB7775A7D42 /* ProgramScreen.swift */,
@@ -99,12 +145,30 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		7C408E4442F3A783DF7D8BA2 /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				208B894256FA8D0348FE793C /* Info.plist */,
+				48CE1221C6F80B5E7920CF0A /* WorkoutLiveActivity.swift */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 		8ED34428D76856633A189EE2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				C06020730396A4D43FFCE5BB /* PushUp.app */,
+				8F919AE57712FEAD1ED6ACA6 /* PushUpWidgets.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A731BE8550B5C524D80101E0 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				410A9862EFA95A061A145792 /* WorkoutActivityAttributes.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		CFE552CC048328734F34149A /* Config */ = {
@@ -126,6 +190,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		346D5B758905651A9F837BCE /* PushUpWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C7928FFCACD2ABFB674B1143 /* Build configuration list for PBXNativeTarget "PushUpWidgets" */;
+			buildPhases = (
+				A356E9E169E1D45A5B48325C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PushUpWidgets;
+			packageProductDependencies = (
+			);
+			productName = PushUpWidgets;
+			productReference = 8F919AE57712FEAD1ED6ACA6 /* PushUpWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		BF3BCDF85DB6DD750441C790 /* PushUp */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3552B8FD98C412DD77BAD50F /* Build configuration list for PBXNativeTarget "PushUp" */;
@@ -133,10 +214,12 @@
 				2F67B00787AFC7F34533F223 /* Sources */,
 				F11EACA20E4154A6AA9CD432 /* Resources */,
 				5A300832CC1F7C7CD69FBBC0 /* Frameworks */,
+				4ADD5CA753ADD24607989958 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C6DCA2C65B1D5D0AC4E79799 /* PBXTargetDependency */,
 			);
 			name = PushUp;
 			packageProductDependencies = (
@@ -155,6 +238,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					346D5B758905651A9F837BCE = {
+						ProvisioningStyle = Automatic;
+					};
 					BF3BCDF85DB6DD750441C790 = {
 						ProvisioningStyle = Automatic;
 					};
@@ -178,6 +264,7 @@
 			projectRoot = "";
 			targets = (
 				BF3BCDF85DB6DD750441C790 /* PushUp */,
+				346D5B758905651A9F837BCE /* PushUpWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -198,8 +285,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				81DCCF2AD4B66872954CC956 /* AnalysisViews.swift in Sources */,
+				A866B31187FF9BCBB9EC319B /* AppAchievements.swift in Sources */,
+				A376B5E2B6EC6EA7D4C27928 /* BadgesView.swift in Sources */,
 				A24F97FF0B9D04022B5755A2 /* CameraController.swift in Sources */,
 				71EA9244D7D9ED6FE95F776D /* CameraPreview.swift in Sources */,
+				FCAC467E34B64E2DECE2DF95 /* LiveActivityController.swift in Sources */,
 				F0037D920DC49F218AF1573B /* ManualEntryView.swift in Sources */,
 				6558F0C1FE988D44490EF9AF /* Models.swift in Sources */,
 				4256AB46B546CB7E7E5187E2 /* ProgramScreen.swift in Sources */,
@@ -212,13 +303,31 @@
 				355A1D08FCECA353F5C7D399 /* SkeletonOverlay.swift in Sources */,
 				0CF386E17DF6DB7E77447FE3 /* SpeechCoach.swift in Sources */,
 				12112D77930FA299E36756F9 /* TodayView.swift in Sources */,
+				70FBEC6D1DA62D333E57EC1B /* WorkoutActivityAttributes.swift in Sources */,
 				59EDFAE3132EBBA4364E346B /* WorkoutModel.swift in Sources */,
 				B6188C2DE28E86CEECB8BB0C /* WorkoutSessionView.swift in Sources */,
 				8A50193BA6775FF53D37F130 /* WorkoutView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A356E9E169E1D45A5B48325C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				280DF4C5A5EF960804E82073 /* WorkoutActivityAttributes.swift in Sources */,
+				3925975F1B3FB010842EDAE3 /* WorkoutLiveActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C6DCA2C65B1D5D0AC4E79799 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 346D5B758905651A9F837BCE /* PushUpWidgets */;
+			targetProxy = 1F162D5A68722F4A0E070752 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		4FA29AC0924A6DC750104BB3 /* Release */ = {
@@ -231,6 +340,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
 				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Votre position sert uniquement à placer les rappels de lieu (maison, salle…). Elle ne quitte jamais l'iPhone.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -254,6 +364,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
 				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Votre position sert uniquement à placer les rappels de lieu (maison, salle…). Elle ne quitte jamais l'iPhone.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -263,6 +374,44 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = fr.pushup.app;
 				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6F7BCDC7F84825F1CA034F76 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pushup.app.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		79C9B50E19E0EB9E5CCBE84C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A93F9A6792A72B8C449E0ABD /* Signing.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pushup.app.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -398,6 +547,15 @@
 			buildConfigurations = (
 				653C31397E24FB1B152B41D2 /* Debug */,
 				4FA29AC0924A6DC750104BB3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C7928FFCACD2ABFB674B1143 /* Build configuration list for PBXNativeTarget "PushUpWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				79C9B50E19E0EB9E5CCBE84C /* Debug */,
+				6F7BCDC7F84825F1CA034F76 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
