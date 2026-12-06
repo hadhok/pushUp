@@ -19,23 +19,31 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.0
     steps:
-      - uses: actions/checkout@v4
-      - run: swift test --package-path PushUpCore
+      - uses: actions/checkout@v5
+      - name: swift test
+        run: |
+          set -o pipefail
+          swift test --package-path PushUpCore 2>&1 | tee test.log
+          echo "::notice title=Tests Linux::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
 
   core-macos:
     name: Tests PushUpCore + banc de test (macOS)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift --version
-      - run: swift test --package-path PushUpCore
+      - name: swift test
+        run: |
+          set -o pipefail
+          swift test --package-path PushUpCore 2>&1 | tee test.log
+          echo "::notice title=Tests macOS::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
       - run: swift build --package-path PushUpCore -c release --product pushup-bench
 
   app:
     name: Build app iOS (simulateur)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: brew install xcodegen
       - run: cd PushUpApp && xcodegen generate
       - name: xcodebuild
@@ -43,4 +51,6 @@ jobs:
           set -o pipefail
           xcodebuild -project PushUpApp/PushUp.xcodeproj -scheme PushUp \
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 300
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -n 300
+          echo "::notice title=Build iOS::$(grep -E '\*\* BUILD (SUCCEEDED|FAILED) \*\*' build.log | tail -1), $(grep -c ' warning: ' build.log) avertissements"
+          grep ' warning: ' build.log | grep -v '^ld' | sort -u | head -20 | sed 's/^/::warning::/' || true
