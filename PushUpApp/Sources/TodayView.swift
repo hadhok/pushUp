@@ -10,6 +10,8 @@ struct SessionSummary: Identifiable {
     let goal: Int
     let goalJustReached: Bool
     let streak: Int
+    var reps: [RepSample] = []
+    var newBadges: [Badge] = []
 }
 
 /// Onglet « Aujourd'hui » (§4.1) : objectif du jour, série, semaine, lancement d'une séance.
@@ -67,7 +69,7 @@ struct TodayView: View {
             pendingSummary = nil
         }) {
             WorkoutSessionView(mode: DetectionMode(rawValue: detectionMode) ?? .body) { result in
-                save(count: result.count, startedAt: result.startedAt, duration: result.duration)
+                save(result)
             }
         }
         .sheet(isPresented: $showManualEntry) {
@@ -75,7 +77,7 @@ struct TodayView: View {
         }
         .sheet(item: $summary) { summary in
             SessionSummaryView(summary: summary)
-                .presentationDetents([.medium])
+                .presentationDetents(summary.reps.count >= SessionAnalysis.minimumReps || !summary.newBadges.isEmpty ? [.medium, .large] : [.medium])
         }
         .onAppear(perform: refresh)
         .onChange(of: scenePhase) { _, phase in
@@ -259,26 +261,35 @@ struct TodayView: View {
 
     // MARK: - Actions
 
-    private func save(count: Int, startedAt: Date, duration: TimeInterval) {
+    private func save(_ result: WorkoutResult) {
+        let count = result.count
+        let startedAt = result.startedAt
         guard count > 0 else { return }
         now = Date()
         var updated = totals
         updated[calendar.startOfDay(for: startedAt), default: 0] += count
         let before = todayTotal
         let after = PushUpStats.total(on: now, updated, calendar: calendar)
-        context.insert(WorkoutSession(startedAt: startedAt, duration: duration, count: count, source: .camera))
+        let session = WorkoutSession(
+            startedAt: startedAt, duration: result.duration, count: count, source: .camera, reps: result.reps, mode: result.mode
+        )
+        context.insert(session)
         try? context.save()
+        let newBadges = BadgeCenter.consumeNew(BadgeCenter.evaluate(sessions.filter { $0.id != session.id } + [session]))
         pendingSummary = SessionSummary(
             count: count,
             todayTotal: after,
             goal: goal,
             goalJustReached: before < goal && after >= goal,
-            streak: PushUpStats.streak(totals: updated, goal: goal, today: now, calendar: calendar).current
+            streak: PushUpStats.streak(totals: updated, goal: goal, today: now, calendar: calendar).current,
+            reps: result.reps,
+            newBadges: newBadges
         )
     }
 
     private func refresh() {
         now = Date()
+        BadgeCenter.markExistingAsSeen(sessions)
         refreshReminders()
     }
 
@@ -340,34 +351,48 @@ struct ProgressRing<Content: View>: View {
     }
 }
 
-/// Fin de séance : nombre de pompes, progression du jour, série.
+/// Fin de séance : nombre de pompes, progression du jour, série, badges, analyse.
 struct SessionSummaryView: View {
     let summary: SessionSummary
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(summary.goalJustReached ? "Objectif atteint ! 🎉" : "Bien joué ! 💪")
-                .font(.title.bold())
-            Text("\(summary.count)")
-                .font(.system(size: 72, weight: .heavy, design: .rounded))
-                .foregroundStyle(.orange)
-            Text("pompe\(summary.count > 1 ? "s" : "") pendant cette séance")
-                .foregroundStyle(.secondary)
-            HStack(spacing: 30) {
-                VStack {
-                    Text("\(summary.todayTotal) / \(summary.goal)").font(.headline)
-                    Text("aujourd'hui").font(.caption).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 18) {
+                Text(summary.goalJustReached ? "Objectif atteint ! 🎉" : "Bien joué ! 💪")
+                    .font(.title.bold())
+                Text("\(summary.count)")
+                    .font(.system(size: 72, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.orange)
+                Text("pompe\(summary.count > 1 ? "s" : "") pendant cette séance")
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 30) {
+                    VStack {
+                        Text("\(summary.todayTotal) / \(summary.goal)").font(.headline)
+                        Text("aujourd'hui").font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack {
+                        Text("🔥 \(summary.streak)").font(.headline)
+                        Text("jours de suite").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-                VStack {
-                    Text("🔥 \(summary.streak)").font(.headline)
-                    Text("jours de suite").font(.caption).foregroundStyle(.secondary)
+                Button("Fermer") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                if !summary.newBadges.isEmpty {
+                    NewBadgesView(badges: summary.newBadges)
+                }
+                if summary.reps.count >= SessionAnalysis.minimumReps {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Analyse de la séance")
+                            .font(.title3.bold())
+                        SessionAnalysisView(reps: summary.reps)
+                    }
+                    .padding()
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
                 }
             }
-            Button("Fermer") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
+            .padding()
         }
-        .padding()
     }
 }

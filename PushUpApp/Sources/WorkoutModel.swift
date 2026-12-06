@@ -37,7 +37,18 @@ final class WorkoutModel {
     var averageFormScore: Int?
     var formStatus: SessionStatus = .noPerson
     var metrics: ProfileMetrics?
+    /// Conditions de départ du mode Technique (affichées tant que la série n'a pas démarré).
+    var formChecklist: [FormCheck] = []
+    var formUpAngle: Double = 0
+    var formWaiting = true
     @ObservationIgnored private var scores: [Int] = []
+
+    /// Calibrage du comptage (modes À distance et Au sol).
+    var calibration: CalibrationState?
+    @ObservationIgnored private var learnedAmplitude: Double?
+    /// Détail de chaque pompe (temps depuis la première image).
+    private(set) var repLog: [RepSample] = []
+    @ObservationIgnored private var firstFrameTime: TimeInterval?
 
     var showSkeleton = true
     var showDebug = false
@@ -51,12 +62,16 @@ final class WorkoutModel {
     @ObservationIgnored private let coach = SpeechCoach()
     @ObservationIgnored private var announcedFirstSet = false
     @ObservationIgnored private var lastRestAnnouncement: Int?
+    @ObservationIgnored private let liveActivity = LiveActivityController()
+    @ObservationIgnored private var stopped = false
+    /// Fin du repos en cours, fixée au début du repos (pour la Live Activity).
+    @ObservationIgnored private var restEndDate: Date?
 
     init(mode: DetectionMode = .body, plan: PlannedSession? = nil) {
         self.mode = mode
         guided = plan.map { GuidedSessionTracker(plan: $0) }
         let strictness = Strictness(rawValue: UserDefaults.standard.string(forKey: SettingsKey.strictness) ?? "") ?? .standard
-        camera = CameraController(mode: mode, strictness: strictness)
+        camera = CameraController(mode: mode, strictness: strictness, calibration: CalibrationStore.load(mode))
         voiceEnabled = UserDefaults.standard.object(forKey: SettingsKey.voiceEnabled) as? Bool ?? true
         coach.voiceEnabled = voiceEnabled
         camera.onUpdate = { [weak self] update in
@@ -81,8 +96,40 @@ final class WorkoutModel {
 
     // MARK: - Contrôle
 
-    func start() { camera.start() }
-    func stop() { camera.stop() }
+    func start() {
+        stopped = false
+        coach.prepare()
+        camera.start()
+        liveActivity.start(title: activityTitle, modeLabel: mode.label, startedAt: startDate, state: activityState)
+    }
+
+    /// Fin de séance : arrête la caméra, mémorise le calibrage, termine la Live Activity.
+    func stop() {
+        guard !stopped else { return }
+        stopped = true
+        camera.stop()
+        coach.finish()
+        if let learnedAmplitude { CalibrationStore.save(learnedAmplitude, for: mode) }
+        liveActivity.end(activityState)
+    }
+
+    private var activityTitle: String {
+        guard let plan = guided?.plan else { return "Séance libre" }
+        return plan.isTest ? "Test du maximum" : "Niveau \(plan.level) · Jour \(plan.day)"
+    }
+
+    private var activityState: WorkoutActivityAttributes.ContentState {
+        guard let g = guided else {
+            return .init(count: count, total: count)
+        }
+        let set = g.currentSet
+        return .init(
+            count: g.currentCount, total: g.resultReps.reduce(0, +),
+            setNumber: g.isFinished ? nil : min(g.setIndex + 1, g.plan.sets.count), setCount: g.plan.sets.count,
+            setTarget: g.plan.isTest ? nil : set?.target, setIsMax: set?.isMax ?? false,
+            restEnd: restEndDate, finished: g.isFinished
+        )
+    }
 
     func reset() {
         camera.resetCount()
@@ -92,6 +139,7 @@ final class WorkoutModel {
         lastRep = nil
         averageFormScore = nil
         scores = []
+        repLog = []
         if let plan = guided?.plan { guided = GuidedSessionTracker(plan: plan) }
     }
 
@@ -144,8 +192,24 @@ final class WorkoutModel {
         up = update.up
         rotationAngle = update.rotationAngle
         frameTime = update.timestamp
+        if firstFrameTime == nil { firstFrameTime = update.timestamp }
+        calibration = update.calibration
+        if let learned = update.learnedAmplitude { learnedAmplitude = learned }
+        if var rep = update.rep {
+            rep.time -= firstFrameTime ?? rep.time
+            rep.set = guided?.setIndex ?? 0
+            repLog.append(rep)
+        }
 
         if let form = update.form { applyForm(form, personCount: update.personCount) }
+        defer {
+            if let remaining = guided?.restRemaining(now: frameTime) {
+                if restEndDate == nil { restEndDate = Date().addingTimeInterval(remaining) }
+            } else {
+                restEndDate = nil
+            }
+            liveActivity.update(activityState)
+        }
 
         if var g = guided {
             if !announcedFirstSet && personVisible {
@@ -167,6 +231,9 @@ final class WorkoutModel {
     private func applyForm(_ out: PipelineOutput, personCount: Int) {
         metrics = out.metrics
         rejectedCount = out.rejectedCount
+        formWaiting = out.phase == .waiting
+        formUpAngle = out.upAngle
+        formChecklist = formWaiting ? FormCheck.checklist(out) : []
         let status = SessionStatus.from(out, personCount: personCount)
         if status != formStatus {
             formStatus = status

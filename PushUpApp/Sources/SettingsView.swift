@@ -12,6 +12,7 @@ struct SettingsView: View {
     @Environment(ReminderStore.self) private var reminderStore
 
     @State private var showDeleteConfirmation = false
+    @State private var calibrationVersion = 0
 
     private var todayTotal: Int {
         let totals = PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: .app)
@@ -62,6 +63,20 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    LabeledContent("À distance", value: calibrationText(.body))
+                    LabeledContent("Au sol", value: calibrationText(.floor))
+                    Button("Réinitialiser le calibrage") {
+                        CalibrationStore.reset()
+                        calibrationVersion += 1
+                    }
+                } header: {
+                    Text("Calibrage du comptage")
+                } footer: {
+                    Text("L'app apprend l'amplitude de vos pompes pendant chaque séance et s'en sert dès le début de la suivante. Réinitialisez si vous changez souvent la position de l'iPhone.")
+                }
+                .id(calibrationVersion)
+
+                Section {
                     LabeledContent("Séances enregistrées", value: "\(sessions.count)")
                     Button("Effacer toutes les séances", role: .destructive) {
                         showDeleteConfirmation = true
@@ -89,6 +104,11 @@ struct SettingsView: View {
             }
             .onChange(of: goal) { _, _ in ReminderScheduler.refreshAll(todayTotal: todayTotal) }
         }
+    }
+
+    private func calibrationText(_ mode: DetectionMode) -> String {
+        guard let amplitude = CalibrationStore.load(mode) else { return "À apprendre" }
+        return "Amplitude \(Int((amplitude * 100).rounded())) %"
     }
 
     private var reminderSummary: String {

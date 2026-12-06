@@ -15,20 +15,20 @@ public struct FloorPushUpPipeline: Sendable {
     }
 
     public var filter = OneEuroFilter(minCutoff: 1.5, beta: 0.01)
-    public var counter: MotionRepCounter
+    public var counter: CalibratedRepCounter
     private var lastSeen: TimeInterval?
 
-    public init() {
+    public init(calibration: Double? = nil) {
         var config = MotionRepCounter.Config()
         // Le visage peut disparaître en bas puis réapparaître un peu plus loin : on tolère de plus grands sauts.
         config.maxJumpFraction = 0.6
         config.resetAfterLost = 4
-        counter = MotionRepCounter(config: config)
+        counter = CalibratedRepCounter(config: config, calibration: calibration)
     }
 
     public mutating func reset() {
         filter.reset()
-        counter.reset()
+        counter.reset(referenceLength: Self.referenceLength)
         lastSeen = nil
     }
 
@@ -50,7 +50,10 @@ public struct FloorPushUpPipeline: Sendable {
             phase: counter.phase,
             repCompleted: counted,
             depthProgress: value.flatMap { counter.depthProgress(value: $0, referenceLength: ref) },
-            threshold: counter.threshold(referenceLength: ref)
+            threshold: counter.threshold(referenceLength: ref),
+            rep: counted ? counter.lastRep.map { RepSample($0, referenceLength: ref) } : nil,
+            calibration: counter.state,
+            learnedAmplitude: counter.learnedAmplitude(referenceLength: ref)
         )
     }
 }

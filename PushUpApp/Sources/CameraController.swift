@@ -25,6 +25,12 @@ struct FrameUpdate {
     var rotationAngle: Double
     /// Détails du mode technique.
     var form: PipelineOutput?
+    /// Pompe comptée sur cette image (temps = horloge des images).
+    var rep: RepSample?
+    /// Calibrage du comptage simple (modes À distance et Au sol).
+    var calibration: CalibrationState?
+    /// Amplitude apprise, à mémoriser en fin de séance.
+    var learnedAmplitude: Double?
 }
 
 /// Capture vidéo + détection Vision + comptage, selon le mode.
@@ -58,13 +64,15 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     // Accédés uniquement depuis videoQueue.
     private let detector = VisionPoseDetector()
     private let faceDetector = VisionFaceDetector()
-    private var simplePipeline = SimplePushUpPipeline()
-    private var floorPipeline = FloorPushUpPipeline()
+    private var simplePipeline: SimplePushUpPipeline
+    private var floorPipeline: FloorPushUpPipeline
     private var formPipeline: PushUpPipeline
     private var frameTimes: [CFTimeInterval] = []
 
-    init(mode: DetectionMode = .body, strictness: Strictness = .standard) {
+    init(mode: DetectionMode = .body, strictness: Strictness = .standard, calibration: Double? = nil) {
         self.mode = mode
+        simplePipeline = SimplePushUpPipeline(calibration: mode == .body ? calibration : nil)
+        floorPipeline = FloorPushUpPipeline(calibration: mode == .floor ? calibration : nil)
         formPipeline = PushUpPipeline(strictness: strictness)
         previewLayer = AVCaptureVideoPreviewLayer(session: session)
         previewLayer.videoGravity = .resizeAspectFill
@@ -228,7 +236,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 timestamp: timestamp, count: out.count, repCompleted: out.repCompleted, pose: out.pose,
                 personVisible: out.signal != nil, signal: out.signal, threshold: out.threshold, depth: out.depthProgress,
                 phaseLabel: out.phase.rawValue, personCount: detection?.personCount ?? 0, processingFPS: fps,
-                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: nil
+                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: nil,
+                rep: out.rep, calibration: out.calibration, learnedAmplitude: out.learnedAmplitude
             ))
 
         case .floor:
@@ -238,20 +247,23 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 timestamp: timestamp, count: out.count, repCompleted: out.repCompleted, pose: nil,
                 personVisible: out.signal != nil, signal: out.signal, threshold: out.threshold, depth: out.depthProgress,
                 phaseLabel: out.phase.rawValue, personCount: out.signal == nil ? 0 : 1, processingFPS: fps,
-                turn: .none, up: up, rotationAngle: rotation, form: nil
+                turn: .none, up: up, rotationAngle: rotation, form: nil,
+                rep: out.rep, calibration: out.calibration, learnedAmplitude: out.learnedAmplitude
             ))
 
         case .form:
             let detection = try? detector.detect(pixelBuffer: pixelBuffer, orientation: .up, timestamp: timestamp)
             let out = formPipeline.process(detection?.frame, up: up ?? Vec2(0, 1), at: timestamp)
-            let validRep = out.events.contains { event in
-                if case .rep(let r) = event { return r.isValid } else { return false }
-            }
+            let validRep = out.events.compactMap { event -> RepResult? in
+                if case .rep(let r) = event, r.isValid { return r } else { return nil }
+            }.last
             onUpdate?(FrameUpdate(
-                timestamp: timestamp, count: out.validCount, repCompleted: validRep, pose: out.pose,
+                timestamp: timestamp, count: out.validCount, repCompleted: validRep != nil, pose: out.pose,
                 personVisible: out.metrics != nil, signal: out.metrics?.elbowAngle, threshold: 0, depth: out.depthProgress,
                 phaseLabel: out.phase.rawValue, personCount: detection?.personCount ?? 0, processingFPS: fps,
-                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: out
+                turn: detector.currentTurn, up: up, rotationAngle: rotation, form: out,
+                rep: validRep.map { RepSample(time: $0.endTime, duration: $0.duration, score: $0.formScore) },
+                calibration: nil, learnedAmplitude: nil
             ))
         }
     }

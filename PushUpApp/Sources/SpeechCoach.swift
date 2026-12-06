@@ -13,10 +13,15 @@ final class SpeechCoach: NSObject, AVSpeechSynthesizerDelegate {
     private var lastFaultTime: Date = .distantPast
     private var lastFault: FormFault?
     private var sameFaultStreak = 0
+    private var lastWasCount = false
 
     /// Au plus une correction toutes les 4 s, et pas plus de 2 fois de suite la même (§5.6).
     private let faultInterval: TimeInterval = 4
     private let maxSameFaultRepeats = 2
+
+    /// Incrémenté à chaque phrase : la désactivation différée de la session audio est annulée si on reparle.
+    private var speechGeneration = 0
+    private var sessionActive = false
 
     override init() {
         super.init()
@@ -24,12 +29,30 @@ final class SpeechCoach: NSObject, AVSpeechSynthesizerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .mixWithOthers])
     }
 
+    /// À appeler au début d'une séance : active l'audio et charge la voix (la toute première phrase
+    /// peut sinon mettre plus d'une seconde à sortir, et les premiers comptes étaient perdus).
+    func prepare() {
+        guard voiceEnabled else { return }
+        activateSession()
+        let warmUp = AVSpeechUtterance(string: " ")
+        warmUp.voice = voice
+        warmUp.volume = 0
+        synthesizer.speak(warmUp)
+    }
+
+    private func activateSession() {
+        guard !sessionActive else { return }
+        sessionActive = (try? AVAudioSession.sharedInstance().setActive(true)) != nil
+    }
+
     func say(_ text: String, interrupt: Bool = false) {
         guard voiceEnabled else { return }
+        speechGeneration += 1
+        lastWasCount = false
         if interrupt, synthesizer.isSpeaking {
-            synthesizer.stopSpeaking(at: .immediate)
+            synthesizer.stopSpeaking(at: .word)
         }
-        try? AVAudioSession.sharedInstance().setActive(true)
+        activateSession()
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         utterance.rate = 0.55
@@ -38,7 +61,9 @@ final class SpeechCoach: NSObject, AVSpeechSynthesizerDelegate {
 
     func announceRep(_ count: Int) {
         playSound(valid: true)
-        say("\(count)", interrupt: true)
+        // Un compte remplace le précédent s'il n'est pas fini, mais n'interrompt pas une annonce.
+        say("\(count)", interrupt: lastWasCount)
+        lastWasCount = true
     }
 
     func announceRejected(_ fault: FormFault?) {
@@ -73,10 +98,29 @@ final class SpeechCoach: NSObject, AVSpeechSynthesizerDelegate {
         AudioServicesPlaySystemSound(valid ? 1057 : 1073)
     }
 
+    /// Fin de séance : rend la main à la musique.
+    func finish() {
+        synthesizer.stopSpeaking(at: .word)
+        deactivateSession()
+    }
+
+    private func deactivateSession() {
+        guard sessionActive else { return }
+        sessionActive = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.scheduleDeactivation() }
+    }
+
+    /// La musique reprend son volume 3 s après la dernière phrase (pas entre deux comptes rapprochés).
+    private func scheduleDeactivation() {
+        let generation = speechGeneration
         Task { @MainActor in
-            guard !self.synthesizer.isSpeaking else { return }
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try? await Task.sleep(for: .seconds(3))
+            guard generation == self.speechGeneration, !self.synthesizer.isSpeaking else { return }
+            self.deactivateSession()
         }
     }
 }

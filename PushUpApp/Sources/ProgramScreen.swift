@@ -18,7 +18,8 @@ struct ProgramScreen: View {
     @State private var launch: ProgramLaunch?
     @State private var pendingResult: (plan: PlannedSession, result: WorkoutResult)?
     @State private var effortRequest: EffortRequest?
-    @State private var outcomeMessage: String?
+    @State private var programResult: ProgramResult?
+    @Query private var sessions: [WorkoutSession]
     @State private var confirmStop = false
 
     private var mode: DetectionMode { DetectionMode(rawValue: detectionMode) ?? .body }
@@ -50,10 +51,9 @@ struct ProgramScreen: View {
             .presentationDetents([.medium])
             .interactiveDismissDisabled()
         }
-        .alert("Programme", isPresented: Binding(get: { outcomeMessage != nil }, set: { if !$0 { outcomeMessage = nil } })) {
-            Button("OK") { outcomeMessage = nil }
-        } message: {
-            Text(outcomeMessage ?? "")
+        .sheet(item: $programResult) { result in
+            ProgramResultView(result: result)
+                .presentationDetents([.medium, .large])
         }
         .confirmationDialog("Arrêter le programme ?", isPresented: $confirmStop, titleVisibility: .visible) {
             Button("Arrêter", role: .destructive) { program.stop() }
@@ -239,14 +239,64 @@ struct ProgramScreen: View {
     }
 
     private func record(plan: PlannedSession, result: WorkoutResult, effort: Effort?) {
-        context.insert(WorkoutSession(
+        let session = WorkoutSession(
             startedAt: result.startedAt, duration: result.duration, count: result.count, source: .camera,
             isTest: plan.isTest, programLevel: plan.isTest ? nil : plan.level, programDay: plan.isTest ? nil : plan.day,
-            setReps: result.setReps
-        ))
+            setReps: result.setReps, reps: result.reps, mode: result.mode
+        )
+        context.insert(session)
         try? context.save()
-        let reps = result.setReps.isEmpty ? [result.count] : result.setReps
-        outcomeMessage = program.record(setReps: reps, effort: effort)?.message
+        let setReps = result.setReps.isEmpty ? [result.count] : result.setReps
+        let outcome = program.record(setReps: setReps, effort: effort)
+        if case .completed? = outcome { BadgeCenter.recordProgramCompletion() }
+        let badges = BadgeCenter.consumeNew(BadgeCenter.evaluate(sessions.filter { $0.id != session.id } + [session]))
+        programResult = ProgramResult(
+            message: outcome?.message ?? "Séance enregistrée.", setReps: setReps, reps: result.reps, newBadges: badges
+        )
+    }
+}
+
+struct ProgramResult: Identifiable {
+    let id = UUID()
+    let message: String
+    let setReps: [Int]
+    let reps: [RepSample]
+    let newBadges: [Badge]
+}
+
+/// Bilan d'une séance du programme : décision du programme, séries, badges, analyse.
+private struct ProgramResultView: View {
+    let result: ProgramResult
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("Séance terminée 💪")
+                    .font(.title.bold())
+                Text(result.setReps.map(String.init).joined(separator: " · "))
+                    .font(.title2.monospacedDigit().bold())
+                    .foregroundStyle(.orange)
+                Text(result.message)
+                    .multilineTextAlignment(.center)
+                Button("Fermer") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                if !result.newBadges.isEmpty {
+                    NewBadgesView(badges: result.newBadges)
+                }
+                if result.reps.count >= SessionAnalysis.minimumReps {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Analyse de la séance")
+                            .font(.title3.bold())
+                        SessionAnalysisView(reps: result.reps)
+                    }
+                    .padding()
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+            .padding()
+        }
     }
 }
 

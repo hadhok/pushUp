@@ -152,6 +152,25 @@ final class RepCounterTests: XCTestCase {
         XCTAssertTrue(counter.reps.allSatisfy { $0.formScore >= 95 })
     }
 
+    func testLockoutCalibratedWhenArmsReadBelowThreshold() {
+        // Vision mesure souvent 145–150° pour un bras tendu : le verrouillage se calibre sur la personne.
+        let (counter, events) = run(Synthetic.elbowTrack(reps: 6, top: 148, bottom: 75))
+        XCTAssertEqual(events.first, .ready)
+        XCTAssertEqual(counter.upAngle, 140, accuracy: 1e-9)
+        XCTAssertEqual(counter.validCount, 6)
+    }
+
+    func testCalibrationNeverExceedsStrictnessThreshold() {
+        let (counter, _) = run(Synthetic.elbowTrack(reps: 2, top: 178))
+        XCTAssertEqual(counter.upAngle, Strictness.standard.thresholds.upAngle)
+    }
+
+    func testBentArmsDoNotStart() {
+        let (counter, events) = run(Synthetic.elbowTrack(reps: 4, top: 125, bottom: 70))
+        XCTAssertTrue(events.isEmpty)
+        XCTAssertEqual(counter.validCount, 0)
+    }
+
     func testNoCountBeforeReady() {
         // Répétitions qui commencent sans maintien de la position haute : la première ne compte pas
         // tant que la position n'a pas été tenue 1 s.

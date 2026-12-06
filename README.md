@@ -9,6 +9,11 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   vocal, ressenti après la séance, adaptation automatique, tests de contrôle). *Réglages › Rappels* : rappels à heure
   précise (jours au choix, sautés si l'objectif est atteint) et rappels de lieu (en arrivant ou en partant d'un lieu
   choisi sur la carte ou par adresse).
+- **Étape 3 — motivation et analyse** : calibrage automatique du comptage (amplitude apprise et mémorisée par mode,
+  avec repli automatique si l'iPhone est placé autrement), Live Activity (écran verrouillé et Dynamic Island :
+  compteur, série, compte à rebours du repos), défis (semaine, mois, record) et 39 badges, analyse de fin de séance
+  (rythme, fatigue, amplitude, pauses, score de forme) visible aussi dans l'historique. Mode Technique : angle
+  « bras tendus » calibré sur la personne et liste des conditions de départ à l'écran.
 - **Trois modes de détection** : *À distance* (comptage simple), *Au sol* (iPhone posé sous la tête, caméra avant,
   distance du visage) et *Technique* (seules les pompes bien faites comptent ; exigence réglable dans Réglages).
   Les deux modes caméra « corps » utilisent la gravité (CoreMotion) : portrait ou paysage, le haut de l'image est
@@ -42,12 +47,16 @@ PushUpCore/          Package Swift indépendant de l'interface
     Program.swift            moteur de programme (niveaux, adaptation, tests)
     GuidedSessionTracker.swift séries et repos d'une séance guidée
     ReminderPlanner.swift    dates des rappels à heure fixe
+    SessionAnalysis.swift    analyse de fin de séance
+    Achievements.swift       badges et défis
     SessionStatus.swift      texte d'état affiché
     Stats.swift              totaux par jour/semaine, série de jours et jokers, records
     VisionPoseDetector.swift Vision (VNDetectHumanBodyPoseRequest) → PoseFrame (Apple uniquement)
   Sources/PushUpBench/       banc de test : vidéos annotées → précision du comptage (macOS)
   Tests/PushUpCoreTests/     tests unitaires sur données synthétiques
 PushUpApp/           App iOS (SwiftUI), projet généré par XcodeGen
+  Widgets/           extension WidgetKit (Live Activity)
+  Shared/            code commun à l'app et à l'extension
 bench/               manifeste d'exemple pour le banc de test (les vidéos ne sont pas versionnées)
 ```
 

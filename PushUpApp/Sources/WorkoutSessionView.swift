@@ -48,8 +48,11 @@ struct WorkoutSessionView: View {
             count: model.guided != nil ? model.setReps.reduce(0, +) : model.count,
             startedAt: model.startDate,
             duration: Date().timeIntervalSince(model.startDate),
-            setReps: model.setReps
+            setReps: model.setReps,
+            reps: model.repLog,
+            mode: model.mode
         )
+        model.finishSession()
         dismiss()
         onFinish(result)
     }

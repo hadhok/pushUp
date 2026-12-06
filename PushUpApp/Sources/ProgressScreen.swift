@@ -43,6 +43,18 @@ struct ProgressScreen: View {
                     recordsGrid
                 }
 
+                Section {
+                    ChallengesSection(challenges: ChallengeEngine.current(sessions.map(\.badgeRecord), goal: goal, today: Date(), calendar: calendar))
+                    NavigationLink {
+                        BadgesView()
+                    } label: {
+                        let unlocked = BadgeCenter.evaluate(sessions).filter(\.isUnlocked).count
+                        Label("Badges : \(unlocked) / \(BadgeEngine.all.count)", systemImage: "medal.fill")
+                    }
+                } header: {
+                    Text("Défis et badges")
+                }
+
                 if sessions.isEmpty {
                     Section {
                         ContentUnavailableView(
@@ -54,7 +66,13 @@ struct ProgressScreen: View {
                 } else {
                     ForEach(sessionsByDay, id: \.day) { group in
                         Section {
-                            ForEach(group.sessions) { SessionRow(session: $0) }
+                            ForEach(group.sessions) { session in
+                                NavigationLink {
+                                    SessionDetailView(session: session)
+                                } label: {
+                                    SessionRow(session: session)
+                                }
+                            }
                                 .onDelete { offsets in delete(offsets.map { group.sessions[$0] }) }
                         } header: {
                             HStack {

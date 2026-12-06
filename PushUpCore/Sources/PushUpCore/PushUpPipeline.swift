@@ -13,6 +13,10 @@ public struct PipelineOutput: Sendable {
     public var rejectedCount: Int
     /// 0 = bras tendus, 1 = profondeur atteinte (nil si pas de mesure).
     public var depthProgress: Double?
+    /// Angle du coude à atteindre pour démarrer, et angle « bras tendus » calibré.
+    public var readyAngle: Double = 135
+    public var upAngle: Double = 155
+    public var bottomAngle: Double = 95
 }
 
 /// Enchaîne lissage → analyse de profil → comptage. Indépendant de la caméra et de Vision :
@@ -53,7 +57,10 @@ public struct PushUpPipeline: Sendable {
             phase: counter.phase,
             validCount: counter.validCount,
             rejectedCount: counter.rejectedCount,
-            depthProgress: metrics.map { counter.depthProgress(elbowAngle: $0.elbowAngle) }
+            depthProgress: metrics.map { counter.depthProgress(elbowAngle: $0.elbowAngle) },
+            readyAngle: counter.readyAngle,
+            upAngle: counter.upAngle,
+            bottomAngle: counter.config.thresholds.bottomAngle
         )
     }
 }

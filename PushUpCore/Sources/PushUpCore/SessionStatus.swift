@@ -31,7 +31,36 @@ public enum SessionStatus: Sendable, Equatable {
         }
         if output.phase != .waiting { return .active }
         guard let m = output.metrics else { return .noPerson }
-        if output.isHorizontal && m.wristBelowShoulder && m.elbowAngle >= 140 { return .getReady }
+        if output.isHorizontal && m.wristBelowShoulder && m.elbowAngle >= output.readyAngle { return .getReady }
         return .notInPosition
+    }
+}
+
+/// Une condition de départ du mode Technique, affichée en liste pendant la mise en place.
+public struct FormCheck: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var label: String
+    public var ok: Bool
+    /// Facultative : n'empêche pas de démarrer.
+    public var required: Bool
+    /// Mesure actuelle (ex. « 128° / 135° »).
+    public var detail: String?
+
+    /// Ce qu'il faut pour que la série démarre, avec l'état de chaque condition.
+    public static func checklist(_ output: PipelineOutput) -> [FormCheck] {
+        let m = output.metrics
+        var checks = [
+            FormCheck(id: "body", label: "Épaule, coude, poignet et hanche visibles", ok: m != nil, required: true, detail: nil),
+            FormCheck(id: "feet", label: "Jambes visibles (pour vérifier le gainage)", ok: m?.alignmentDeviation != nil, required: false, detail: nil),
+        ]
+        guard let m else { return checks }
+        checks += [
+            FormCheck(id: "horizontal", label: "Corps à l'horizontale", ok: output.isHorizontal, required: true,
+                      detail: "inclinaison \(Int(m.bodyTilt))°"),
+            FormCheck(id: "hands", label: "Mains au sol, sous les épaules", ok: m.wristBelowShoulder, required: true, detail: nil),
+            FormCheck(id: "arms", label: "Bras tendus", ok: m.elbowAngle >= output.readyAngle, required: true,
+                      detail: "\(Int(m.elbowAngle))° / \(Int(output.readyAngle))°"),
+        ]
+        return checks
     }
 }

@@ -16,10 +16,21 @@ final class WorkoutSession {
     var programLevel: Int? = nil
     var programDay: Int? = nil
     var setReps: [Int] = []
+    /// Détail de chaque pompe, pour l'analyse (tableaux parallèles, un élément par pompe).
+    var repTimes: [Double] = []
+    var repDurations: [Double] = []
+    /// Amplitude (fraction de l'image), −1 si non mesurée.
+    var repAmplitudes: [Double] = []
+    /// Score de forme, −1 si non mesuré.
+    var repScores: [Int] = []
+    var repSets: [Int] = []
+    /// Mode de détection utilisé (DetectionMode.rawValue), vide pour une saisie manuelle.
+    var mode: String = ""
 
     init(
         startedAt: Date, duration: TimeInterval, count: Int, source: Source,
-        isTest: Bool = false, programLevel: Int? = nil, programDay: Int? = nil, setReps: [Int] = []
+        isTest: Bool = false, programLevel: Int? = nil, programDay: Int? = nil, setReps: [Int] = [],
+        reps: [RepSample] = [], mode: DetectionMode? = nil
     ) {
         id = UUID()
         self.startedAt = startedAt
@@ -30,6 +41,36 @@ final class WorkoutSession {
         self.programLevel = programLevel
         self.programDay = programDay
         self.setReps = setReps
+        repTimes = reps.map(\.time)
+        repDurations = reps.map(\.duration)
+        repAmplitudes = reps.map { $0.amplitude ?? -1 }
+        repScores = reps.map { $0.score ?? -1 }
+        repSets = reps.map(\.set)
+        self.mode = mode?.rawValue ?? ""
+    }
+
+    var reps: [RepSample] {
+        let n = [repTimes.count, repDurations.count, repAmplitudes.count, repScores.count, repSets.count].min() ?? 0
+        return (0..<n).map { i in
+            RepSample(
+                time: repTimes[i], duration: repDurations[i],
+                amplitude: repAmplitudes[i] >= 0 ? repAmplitudes[i] : nil,
+                score: repScores[i] >= 0 ? repScores[i] : nil,
+                set: repSets[i]
+            )
+        }
+    }
+
+    var detectionMode: DetectionMode? { DetectionMode(rawValue: mode) }
+
+    /// Plus grande série de la séance (0 pour une saisie manuelle).
+    var bestSet: Int {
+        if isManual { return 0 }
+        return setReps.max() ?? count
+    }
+
+    var badgeRecord: BadgeRecord {
+        BadgeRecord(date: startedAt, count: count, bestSet: bestSet, programLevel: programLevel)
     }
 
     var programLabel: String? {
@@ -57,6 +98,10 @@ enum SettingsKey {
     static let programState = "programState"
     static let reminders = "reminders"
     static let strictness = "strictness"
+    /// Amplitude apprise par mode (fraction de l'image), pour le calibrage automatique.
+    static func calibration(_ mode: DetectionMode) -> String { "calibration.\(mode.rawValue)" }
+    static let seenBadges = "badges.seen"
+    static let programCompletions = "program.completions"
 }
 
 /// Résultat d'une séance de comptage.
@@ -66,6 +111,9 @@ struct WorkoutResult {
     var duration: TimeInterval
     /// Pompes par série (séance guidée), sinon vide.
     var setReps: [Int]
+    /// Détail de chaque pompe (temps depuis le début de la séance).
+    var reps: [RepSample] = []
+    var mode: DetectionMode = .body
 }
 
 /// Façon de compter pendant une séance.

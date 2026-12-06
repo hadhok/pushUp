@@ -120,6 +120,13 @@ public struct RepCounter: Sendable {
         public var lockoutRegression: Double = 20
         /// Genou plus fléchi que ça sur plus de la moitié de la répétition = genoux au sol.
         public var bentKneeAngle: Double = 140
+        /// Pour démarrer, bras « assez » tendus : jusqu'à cet écart sous `upAngle`. Vision sous-estime souvent
+        /// l'angle d'un bras tendu ; l'angle de verrouillage est ensuite calibré sur la personne.
+        public var readyMargin: Double = 20
+        /// Angle de verrouillage calibré = angle mesuré bras tendus (pendant le maintien) moins cette marge.
+        public var lockoutCalibrationMargin: Double = 8
+        /// Écart minimal entre l'angle de verrouillage et la profondeur.
+        public var minRange: Double = 35
 
         public init(strictness: Strictness = .standard) {
             thresholds = strictness.thresholds
@@ -168,11 +175,21 @@ public struct RepCounter: Sendable {
     public private(set) var reps: [RepResult] = []
 
     private var readySince: TimeInterval?
+    /// Plus grand angle du coude pendant le maintien de départ.
+    private var holdPeak: Double = 0
+    /// Angle « bras tendus » calibré sur la personne (au plus `thresholds.upAngle`).
+    public private(set) var upAngle: Double
     private var lostSince: TimeInterval?
     private var current: RepAccumulator?
 
     public init(config: Config = Config()) {
         self.config = config
+        upAngle = config.thresholds.upAngle
+    }
+
+    /// Angle du coude à partir duquel le maintien de départ commence.
+    public var readyAngle: Double {
+        max(config.thresholds.bottomAngle + config.minRange, config.thresholds.upAngle - config.readyMargin)
     }
 
     public mutating func reset() {
@@ -183,24 +200,30 @@ public struct RepCounter: Sendable {
         readySince = nil
         lostSince = nil
         current = nil
+        holdPeak = 0
+        upAngle = config.thresholds.upAngle
     }
 
     /// Progression de la descente pour l'affichage : 0 = bras tendus, 1 = profondeur atteinte.
     public func depthProgress(elbowAngle: Double) -> Double {
-        let t = config.thresholds
-        return max(0, min(1, (t.upAngle - elbowAngle) / (t.upAngle - t.bottomAngle)))
+        let bottom = config.thresholds.bottomAngle
+        return max(0, min(1, (upAngle - elbowAngle) / max(upAngle - bottom, 1)))
     }
 
     /// Traite une image. `metrics` vaut nil si la personne n'est pas visible.
     /// `isHorizontal` indique si le corps est en position de pompe.
     public mutating func process(_ metrics: ProfileMetrics?, isHorizontal: Bool, at t: TimeInterval) -> [RepCounterEvent] {
-        let th = config.thresholds
+        var th = config.thresholds
 
         if phase == .waiting {
-            if let m = metrics, isHorizontal, m.wristBelowShoulder, m.elbowAngle >= th.upAngle {
+            if let m = metrics, isHorizontal, m.wristBelowShoulder, m.elbowAngle >= readyAngle {
                 let since = readySince ?? t
+                if readySince == nil { holdPeak = 0 }
                 readySince = since
+                holdPeak = max(holdPeak, m.elbowAngle)
                 if t - since >= config.readyHoldDuration {
+                    // Calibrage : bras tendus = angle maximal mesuré pendant le maintien, moins une marge.
+                    upAngle = min(th.upAngle, max(th.bottomAngle + config.minRange, holdPeak - config.lockoutCalibrationMargin))
                     phase = .up
                     readySince = nil
                     lostSince = nil
@@ -211,6 +234,7 @@ public struct RepCounter: Sendable {
             }
             return []
         }
+        th.upAngle = upAngle
 
         // Série en cours : perte de la personne ou sortie de la position de pompe.
         guard let m = metrics, isHorizontal else {
@@ -288,7 +312,8 @@ public struct RepCounter: Sendable {
     }
 
     private mutating func record(_ acc: RepAccumulator, end: TimeInterval, forced: [FormFault]) -> RepCounterEvent {
-        let th = config.thresholds
+        var th = config.thresholds
+        th.upAngle = upAngle
         var rejection = forced
         var warnings: [FormFault] = []
 

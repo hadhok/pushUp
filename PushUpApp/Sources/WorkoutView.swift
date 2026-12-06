@@ -41,6 +41,11 @@ struct WorkoutView: View {
                     .buttonStyle(.plain)
                 }
                 statusBanner
+                if model.mode == .form, model.formWaiting, !model.formChecklist.isEmpty {
+                    FormChecklistView(checks: model.formChecklist)
+                } else if let calibration = model.calibration {
+                    CalibrationChip(state: calibration)
+                }
                 Spacer()
                 if model.guided != nil {
                     guidedPanel
@@ -287,6 +292,9 @@ private struct DebugPanel: View {
             Text("rotation image : \(Int(model.rotationAngle))°  secours : \(model.turn.rawValue)")
             Text("haut (gravité) : \(model.up.map { String(format: "%.2f, %.2f", $0.x, $0.y) } ?? "à plat")")
             Text("signal : \(model.signal.map { "\(Int($0))" } ?? "–")  seuil : \(Int(model.threshold))")
+            if model.mode == .form {
+                Text("bras tendus calibré : \(Int(model.formUpAngle))°")
+            }
             if let m = model.metrics {
                 Text("coude \(Int(m.elbowAngle))°  incl. \(Int(m.bodyTilt))°  align. \(m.alignmentDeviation.map { "\(Int($0))°" } ?? "–")")
             }
@@ -297,5 +305,58 @@ private struct DebugPanel: View {
         .font(.system(.caption, design: .monospaced))
         .padding(10)
         .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Mode Technique : ce qu'il manque pour démarrer la série.
+private struct FormChecklistView: View {
+    let checks: [FormCheck]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(checks) { check in
+                HStack(spacing: 8) {
+                    Image(systemName: check.ok ? "checkmark.circle.fill" : (check.required ? "xmark.circle.fill" : "exclamationmark.circle.fill"))
+                        .foregroundStyle(check.ok ? .green : (check.required ? .red : .yellow))
+                    Text(check.label)
+                    if let detail = check.detail {
+                        Spacer(minLength: 8)
+                        Text(detail)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Text("Tenez la position 1 s, bras tendus : la série démarre. Seul le côté face à l'iPhone est tracé en vert.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .padding(12)
+        .frame(maxWidth: 420, alignment: .leading)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// État du calibrage automatique du comptage.
+private struct CalibrationChip: View {
+    let state: CalibrationState
+
+    var body: some View {
+        Group {
+            switch state {
+            case .learning(let done, let needed):
+                Label("Calibrage : \(done)/\(needed) pompes", systemImage: "dial.medium")
+            case .remembered:
+                Label("Calibrage mémorisé", systemImage: "dial.medium.fill")
+            case .calibrated:
+                Label("Calibré", systemImage: "checkmark.seal.fill")
+            }
+        }
+        .font(.caption.bold())
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .accessibilityHint("Le seuil de comptage s'adapte à l'amplitude de vos pompes.")
     }
 }
