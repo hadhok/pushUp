@@ -44,8 +44,19 @@ open PushUpApp/PushUp.xcodeproj
 Le projet Xcode est généré automatiquement par la CI à partir de `PushUpApp/project.yml` : XcodeGen n'est pas
 nécessaire sur votre Mac (seulement pour modifier `project.yml` en local).
 
-Dans Xcode : cible **PushUp** > *Signing & Capabilities* > choisir votre équipe (un compte Apple gratuit suffit),
-brancher l'iPhone, le sélectionner en haut de la fenêtre, puis ▶︎. Sur l'iPhone, il faut activer le *Mode développeur*
+**Signature** : l'équipe Apple se règle une fois pour toutes dans `PushUpApp/Config/Local.xcconfig` (fichier non
+versionné, qui survit aux régénérations du projet). Pour le créer à partir de votre certificat de développement :
+
+```bash
+TEAM=$(security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject | sed -E 's/.*OU ?= ?([A-Z0-9]{10}).*/\1/')
+echo "DEVELOPMENT_TEAM = $TEAM" > PushUpApp/Config/Local.xcconfig
+cat PushUpApp/Config/Local.xcconfig
+```
+
+Évitez de choisir l'équipe dans l'onglet *Signing & Capabilities* : Xcode l'écrirait dans le projet, ce qui crée des
+conflits au prochain `git pull`.
+
+Brancher l'iPhone, le sélectionner en haut de la fenêtre, puis ▶︎. Sur l'iPhone, il faut activer le *Mode développeur*
 (Réglages > Confidentialité et sécurité) et faire confiance au certificat (Réglages > Général > VPN et gestion de l'appareil).
 
 Utilisation :
