@@ -1,0 +1,371 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0CF386E17DF6DB7E77447FE3 /* SpeechCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */; };
+		355A1D08FCECA353F5C7D399 /* SkeletonOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */; };
+		3C17E22534257BBD5982CF3A /* PushUpCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2E8FDC0B2D12774BE8C9F0AF /* PushUpCore */; };
+		59EDFAE3132EBBA4364E346B /* WorkoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */; };
+		71EA9244D7D9ED6FE95F776D /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589190DACA46B6B12EF731B0 /* CameraPreview.swift */; };
+		8A50193BA6775FF53D37F130 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBBAD43F08695A8A3806068 /* WorkoutView.swift */; };
+		A24F97FF0B9D04022B5755A2 /* CameraController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75659B77D0F1C5CFBF095900 /* CameraController.swift */; };
+		AA043719EC7B44C606DAAB64 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9204D0C2E960D1378D62A17 /* ContentView.swift */; };
+		D5BB28031130B4CA030BF10D /* PushUpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774C25904BF6556E11682C31 /* PushUpApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkeletonOverlay.swift; sourceTree = "<group>"; };
+		589190DACA46B6B12EF731B0 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
+		6385A0EEFBFF0BBD9D3A5C0B /* PushUpCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PushUpCore; path = ../PushUpCore; sourceTree = SOURCE_ROOT; };
+		75659B77D0F1C5CFBF095900 /* CameraController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraController.swift; sourceTree = "<group>"; };
+		759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechCoach.swift; sourceTree = "<group>"; };
+		774C25904BF6556E11682C31 /* PushUpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushUpApp.swift; sourceTree = "<group>"; };
+		7EBBAD43F08695A8A3806068 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
+		BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutModel.swift; sourceTree = "<group>"; };
+		C06020730396A4D43FFCE5BB /* PushUp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PushUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E9204D0C2E960D1378D62A17 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5A300832CC1F7C7CD69FBBC0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C17E22534257BBD5982CF3A /* PushUpCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		04ADC7C8076886DB4DA8FE1D = {
+			isa = PBXGroup;
+			children = (
+				DF19CA8319C015C6FB2E9CD2 /* Packages */,
+				6F7165E1AD07647A352AF370 /* Sources */,
+				8ED34428D76856633A189EE2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6F7165E1AD07647A352AF370 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				75659B77D0F1C5CFBF095900 /* CameraController.swift */,
+				589190DACA46B6B12EF731B0 /* CameraPreview.swift */,
+				E9204D0C2E960D1378D62A17 /* ContentView.swift */,
+				774C25904BF6556E11682C31 /* PushUpApp.swift */,
+				2A04F2BA182A07003CEF0052 /* SkeletonOverlay.swift */,
+				759D5B03CBD3EAB6653D6493 /* SpeechCoach.swift */,
+				BB51F56AE6CCDA1C61E84140 /* WorkoutModel.swift */,
+				7EBBAD43F08695A8A3806068 /* WorkoutView.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		8ED34428D76856633A189EE2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C06020730396A4D43FFCE5BB /* PushUp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DF19CA8319C015C6FB2E9CD2 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				6385A0EEFBFF0BBD9D3A5C0B /* PushUpCore */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BF3BCDF85DB6DD750441C790 /* PushUp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3552B8FD98C412DD77BAD50F /* Build configuration list for PBXNativeTarget "PushUp" */;
+			buildPhases = (
+				2F67B00787AFC7F34533F223 /* Sources */,
+				5A300832CC1F7C7CD69FBBC0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PushUp;
+			packageProductDependencies = (
+				2E8FDC0B2D12774BE8C9F0AF /* PushUpCore */,
+			);
+			productName = PushUp;
+			productReference = C06020730396A4D43FFCE5BB /* PushUp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		147FE6B4A4FE0B27B6554255 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					BF3BCDF85DB6DD750441C790 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = D69D5E115CB91B12596C7C3E /* Build configuration list for PBXProject "PushUp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 04ADC7C8076886DB4DA8FE1D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				66F4A080B4EC1011D47DA6E6 /* XCLocalSwiftPackageReference "../PushUpCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8ED34428D76856633A189EE2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BF3BCDF85DB6DD750441C790 /* PushUp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2F67B00787AFC7F34533F223 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A24F97FF0B9D04022B5755A2 /* CameraController.swift in Sources */,
+				71EA9244D7D9ED6FE95F776D /* CameraPreview.swift in Sources */,
+				AA043719EC7B44C606DAAB64 /* ContentView.swift in Sources */,
+				D5BB28031130B4CA030BF10D /* PushUpApp.swift in Sources */,
+				355A1D08FCECA353F5C7D399 /* SkeletonOverlay.swift in Sources */,
+				0CF386E17DF6DB7E77447FE3 /* SpeechCoach.swift in Sources */,
+				59EDFAE3132EBBA4364E346B /* WorkoutModel.swift in Sources */,
+				8A50193BA6775FF53D37F130 /* WorkoutView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4FA29AC0924A6DC750104BB3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
+				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes et à vérifier votre position. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pushup.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		653C31397E24FB1B152B41D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PushUp;
+				INFOPLIST_KEY_NSCameraUsageDescription = "La caméra sert à compter vos pompes et à vérifier votre position. Les images sont analysées sur l'iPhone et ne sont jamais enregistrées.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = fr.pushup.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		942E2EF92BB2A7E62230F6EA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		DAD3CEDCB4162480E921F145 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3552B8FD98C412DD77BAD50F /* Build configuration list for PBXNativeTarget "PushUp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				653C31397E24FB1B152B41D2 /* Debug */,
+				4FA29AC0924A6DC750104BB3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D69D5E115CB91B12596C7C3E /* Build configuration list for PBXProject "PushUp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				942E2EF92BB2A7E62230F6EA /* Debug */,
+				DAD3CEDCB4162480E921F145 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		66F4A080B4EC1011D47DA6E6 /* XCLocalSwiftPackageReference "../PushUpCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../PushUpCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2E8FDC0B2D12774BE8C9F0AF /* PushUpCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PushUpCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 147FE6B4A4FE0B27B6554255 /* Project object */;
+}
