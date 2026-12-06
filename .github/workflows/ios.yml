@@ -1,0 +1,46 @@
+name: iOS
+
+on:
+  push:
+    paths:
+      - "PushUpCore/**"
+      - "PushUpApp/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Tests PushUpCore (Linux)
+    runs-on: ubuntu-24.04
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path PushUpCore
+
+  core-macos:
+    name: Tests PushUpCore + banc de test (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift test --package-path PushUpCore
+      - run: swift build --package-path PushUpCore -c release --product pushup-bench
+
+  app:
+    name: Build app iOS (simulateur)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd PushUpApp && xcodegen generate
+      - name: xcodebuild
+        run: |
+          set -o pipefail
+          xcodebuild -project PushUpApp/PushUp.xcodeproj -scheme PushUp \
+            -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 300
