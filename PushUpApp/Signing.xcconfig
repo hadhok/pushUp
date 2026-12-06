@@ -1,0 +1,5 @@
+// Réglages de signature. Votre équipe va dans Local.xcconfig (non versionné), par exemple :
+//   DEVELOPMENT_TEAM = ABCDE12345
+// Ainsi, régénérer le projet Xcode ne fait plus perdre le choix de l'équipe.
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"

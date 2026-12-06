@@ -7,3 +7,4 @@ bench/videos/
 bench/out/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
+PushUpApp/Local.xcconfig
