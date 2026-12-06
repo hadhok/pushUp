@@ -229,6 +229,11 @@ public struct CalibratedRepCounter: Sendable {
     private let config: MotionRepCounter.Config
     /// Calibrage de départ (nil après une bascule sur le compteur témoin).
     public private(set) var calibration: Double?
+    /// Depuis quand le témoin a au moins deux pompes d'avance.
+    private var witnessAheadSince: TimeInterval?
+    /// Le témoin compte quelques images plus tôt que le compteur principal (seuil plus bas) :
+    /// son avance doit durer pour justifier une bascule.
+    public static let witnessAheadDuration: TimeInterval = 1.0
 
     public init(config: MotionRepCounter.Config = .init(), calibration: Double? = nil) {
         self.config = config
@@ -261,6 +266,7 @@ public struct CalibratedRepCounter: Sendable {
         main = MotionRepCounter(config: config)
         main.calibration = calibration
         witness = calibration == nil ? nil : MotionRepCounter(config: config)
+        witnessAheadSince = nil
     }
 
     public func threshold(referenceLength: Double) -> Double { main.threshold(referenceLength: referenceLength) }
@@ -276,13 +282,21 @@ public struct CalibratedRepCounter: Sendable {
         if main.measuredAmplitudeCount >= 2 {
             // Le calibrage est confirmé par les mesures de la séance : plus besoin du témoin.
             witness = nil
+            witnessAheadSince = nil
         } else if w.count - main.count >= 2 {
-            // Calibrage trop exigeant : le témoin a compté deux pompes de plus.
-            main = w
-            witness = nil
-            calibration = nil
-            return true
+            let since = witnessAheadSince ?? t
+            witnessAheadSince = since
+            if t - since >= Self.witnessAheadDuration {
+                // Calibrage trop exigeant : le témoin a durablement compté deux pompes de plus.
+                main = w
+                witness = nil
+                witnessAheadSince = nil
+                calibration = nil
+                return true
+            }
+            witness = w
         } else {
+            witnessAheadSince = nil
             witness = w
         }
         return counted
