@@ -369,7 +369,10 @@ struct ProgramPlanView: View {
     }
 
     private func weekTitle(_ start: Date) -> String {
-        if let now = calendar.dateInterval(of: .weekOfYear, for: Date()), now.contains(start) { return "Cette semaine" }
+        // Égalité des débuts : DateInterval.contains inclut la fin, qui est le début de la semaine suivante.
+        guard let now = calendar.dateInterval(of: .weekOfYear, for: Date())?.start else { return "" }
+        if start == now { return "Cette semaine" }
+        if let next = calendar.date(byAdding: .weekOfYear, value: 1, to: now), start == next { return "Semaine prochaine" }
         return "Semaine du \(start.formatted(.dateTime.day().month(.wide)))"
     }
 
