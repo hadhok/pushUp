@@ -179,6 +179,18 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertEqual(again, s)
     }
 
+    func testMiniSetIsEasyAndStopsAtTarget() {
+        let mini = ProgramEngine.miniSet(state(max: 30))
+        XCTAssertTrue(mini.isMini)
+        XCTAssertEqual(mini.sets, [SetPlan(target: 12, isMax: false)])
+        XCTAssertEqual(ProgramEngine.miniSet(state(max: 1)).sets.first?.target, 1)
+        var g = GuidedSessionTracker(plan: mini)
+        var events: [GuidedSessionTracker.Event] = []
+        for i in 1...12 { events += g.update(total: i, now: Double(i)) }
+        XCTAssertTrue(g.isFinished)
+        XCTAssertEqual(events.last, .finished)
+    }
+
     func testInactivityTriggersTest() {
         var s = state()
         s.lastSessionAt = date

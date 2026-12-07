@@ -7,6 +7,7 @@ struct ProgramView: View {
     @Environment(ProgramStore.self) private var program
     @State private var showSetup = false
     @State private var confirmStop = false
+    @AppStorage(SettingsKey.miniSets) private var miniSetsEnabled = false
 
     var body: some View {
         Group {
@@ -90,6 +91,12 @@ struct ProgramView: View {
                     LabeledContent("Jours", value: WeekdayFormatting.describe(state.trainingWeekdays))
                 } footer: {
                     Text("La séance se lance depuis l'onglet Aujourd'hui.")
+                }
+                Section {
+                    Toggle("Mini-séries les jours de repos", isOn: $miniSetsEnabled)
+                        .tint(Color.accentOrange)
+                } footer: {
+                    Text("Facultatif. 2 séries faciles (\(ProgramEngine.miniSet(state).sets.first?.target ?? 1) pompes, environ 40 % de votre maximum) les jours sans séance, espacées dans la journée, jamais jusqu'à la fatigue. Méthode répandue (« grease the groove ») mais encore peu étudiée.")
                 }
                 Section {
                     CycleView(day: state.day, estimatedMax: state.estimatedMax)

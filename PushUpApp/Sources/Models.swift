@@ -15,6 +15,8 @@ final class WorkoutSession {
     var isTest: Bool = false
     var programLevel: Int? = nil
     var programDay: Int? = nil
+    /// Mini-série d'un jour de repos.
+    var isMiniSet: Bool = false
     var setReps: [Int] = []
     /// Détail de chaque pompe, pour l'analyse (tableaux parallèles, un élément par pompe).
     var repTimes: [Double] = []
@@ -30,7 +32,7 @@ final class WorkoutSession {
     init(
         startedAt: Date, duration: TimeInterval, count: Int, source: Source,
         isTest: Bool = false, programLevel: Int? = nil, programDay: Int? = nil, setReps: [Int] = [],
-        reps: [RepSample] = [], mode: DetectionMode? = nil
+        reps: [RepSample] = [], mode: DetectionMode? = nil, isMiniSet: Bool = false
     ) {
         id = UUID()
         self.startedAt = startedAt
@@ -40,6 +42,7 @@ final class WorkoutSession {
         self.isTest = isTest
         self.programLevel = programLevel
         self.programDay = programDay
+        self.isMiniSet = isMiniSet
         self.setReps = setReps
         repTimes = reps.map(\.time)
         repDurations = reps.map(\.duration)
@@ -90,6 +93,8 @@ final class WorkoutSession {
 /// Clés des réglages (UserDefaults / @AppStorage).
 enum SettingsKey {
     static let dailyGoal = "dailyGoal"
+    /// Mini-séries les jours de repos du programme.
+    static let miniSets = "miniSets"
     static let voiceEnabled = "voiceEnabled"
     static let remindersEnabled = "remindersEnabled"
     /// Minutes depuis minuit.

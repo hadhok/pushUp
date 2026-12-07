@@ -15,6 +15,8 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   Ressenti : *Facile* + série max ≥ 120 % → on saute une séance ; *Difficile* → on refait la séance (2 fois de suite :
   +15 s de repos) ou, en cas d'échec, on recule tout de suite ; les pompes mesurées priment sur le ressenti.
   Repos : 1 min jusqu'à 20 pompes, +15 s par tranche de 15 (2 min max). Test de contrôle toutes les 6 séances.
+  Option *Mini-séries les jours de repos* (Profil › Programme) : 2 séries faciles de ≈ 40 % du maximum, qui
+  s'arrêtent à l'objectif (méthode « grease the groove », facultative car peu étudiée).
 - **Interface simplifiée (décembre 2026)** : 3 onglets (*Aujourd'hui*, *Progrès*, *Profil*). L'Accueil montre
   l'objectif du jour et LA séance à faire (programme ou libre) avec un seul bouton « Commencer ». Avant la première
   séance, une seule question : « Où posez-vous l'iPhone ? » (debout ou à plat), plus l'option « Ne compter que les

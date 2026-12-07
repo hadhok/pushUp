@@ -16,6 +16,7 @@ struct TodayView: View {
     @Environment(ProgramStore.self) private var program
     @Query(sort: \WorkoutSession.startedAt, order: .reverse) private var sessions: [WorkoutSession]
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
+    @AppStorage(SettingsKey.miniSets) private var miniSetsEnabled = false
 
     @State private var launch: WorkoutLaunch?
     @State private var showManualEntry = false
@@ -140,7 +141,11 @@ struct TodayView: View {
             if ProgramEngine.isSessionDue(state, now: now, calendar: calendar) {
                 programCard(plan)
             } else {
-                restDayCard(state, plan: plan)
+                if miniSetsEnabled, !state.nextIsTest {
+                    miniSetCard(state, plan: plan)
+                } else {
+                    restDayCard(state, plan: plan)
+                }
             }
         } else if let state = program.state {
             freeCard(
@@ -199,6 +204,52 @@ struct TodayView: View {
             detail: "Prochaine séance du programme : \(next.formatted(.dateTime.weekday(.wide).day())). Vous pouvez quand même faire des pompes pour l'objectif du jour.",
             secondary: ("Avancer la séance du programme", { launch = WorkoutLaunch(plan: plan) })
         )
+    }
+
+    private var miniSetsToday: Int {
+        sessions.filter { $0.isMiniSet && calendar.isDate($0.startedAt, inSameDayAs: now) }.count
+    }
+
+    /// Jour de repos avec mini-séries : 2 séries faciles, espacées dans la journée.
+    private func miniSetCard(_ state: ProgramState, plan: PlannedSession) -> some View {
+        let mini = ProgramEngine.miniSet(state)
+        let target = mini.sets.first?.target ?? 1
+        let done = miniSetsToday
+        let total = ProgramEngine.miniSetsPerDay
+        let next = ProgramEngine.nextTrainingDay(from: now, weekdays: state.trainingWeekdays, calendar: calendar)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Eyebrow(text: "Jour de repos · mini-séries")
+                Spacer()
+                Text("\(min(done, total)) / \(total) faites")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if done >= total {
+                Text("Mini-séries faites")
+                    .font(.title2.weight(.heavy))
+                Text("C'est tout pour aujourd'hui : récupérez pour la séance de \(next.formatted(.dateTime.weekday(.wide))).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrimaryButton(title: "Séance libre", systemImage: "play.fill") {
+                    launch = WorkoutLaunch(plan: nil)
+                }
+            } else {
+                Text("Mini-série : \(target) pompe\(target > 1 ? "s" : "")")
+                    .font(.title2.weight(.heavy))
+                SegmentBar(count: total, filled: done, height: 6, filledColor: .ringOrange, emptyColor: Color(.systemFill))
+                Text("Facile, sans forcer, \(total) fois aujourd'hui à quelques heures d'écart. Ça entretient le geste sans vous fatiguer pour la séance de \(next.formatted(.dateTime.weekday(.wide))).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrimaryButton(title: "Commencer", systemImage: "play.fill") {
+                    launch = WorkoutLaunch(plan: mini)
+                }
+            }
+            secondaryLinks(("Avancer la séance du programme", { launch = WorkoutLaunch(plan: plan) }))
+        }
+        .card()
     }
 
     private func freeCard(eyebrow: String, title: String, detail: String, secondary: (String, () -> Void)) -> some View {
@@ -285,20 +336,22 @@ struct TodayView: View {
         updated[calendar.startOfDay(for: result.startedAt), default: 0] += result.count
         let before = todayTotal
         let after = PushUpStats.total(on: now, updated, calendar: calendar)
+        let isMini = plan?.isMini ?? false
+        let programPlan = isMini ? nil : plan
         let session = WorkoutSession(
             startedAt: result.startedAt, duration: result.duration, count: result.count, source: .camera,
-            isTest: plan?.isTest ?? false,
-            programLevel: plan.flatMap { $0.isTest ? nil : $0.level },
-            programDay: plan.flatMap { $0.isTest ? nil : $0.day },
-            setReps: result.setReps, reps: result.reps, mode: result.mode
+            isTest: programPlan?.isTest ?? false,
+            programLevel: programPlan.flatMap { $0.isTest ? nil : $0.level },
+            programDay: programPlan.flatMap { $0.isTest ? nil : $0.day },
+            setReps: result.setReps, reps: result.reps, mode: result.mode, isMiniSet: isMini
         )
         context.insert(session)
         try? context.save()
         let badges = BadgeCenter.consumeNew(BadgeCenter.evaluate(sessions.filter { $0.id != session.id } + [session]))
         pendingEnd = SessionEnd(
             result: result,
-            plan: plan,
-            programBefore: plan == nil ? nil : program.state,
+            plan: programPlan,
+            programBefore: programPlan == nil ? nil : program.state,
             todayTotal: after,
             goal: goal,
             goalJustReached: before < goal && after >= goal,
@@ -360,6 +413,7 @@ struct SessionRow: View {
 
     private var kind: String {
         if let program = session.programLabel { return program == "Test" ? "test du programme" : "programme · \(program.lowercased())" }
+        if session.isMiniSet { return "mini-série" }
         return session.isManual ? "ajout à la main" : "séance libre"
     }
 

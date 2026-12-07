@@ -22,6 +22,13 @@ public struct PlannedSession: Sendable, Equatable {
     public var day: Int
     public var sets: [SetPlan]
     public var restSeconds: Int
+    /// Mini-série d'un jour de repos : une série facile, hors programme.
+    public var isMini: Bool = false
+
+    /// Mini-série facile d'un jour de repos (« grease the groove ») : s'arrête à l'objectif.
+    public static func mini(target: Int) -> PlannedSession {
+        PlannedSession(isTest: false, level: 0, day: 0, sets: [SetPlan(target: max(1, target), isMax: false)], restSeconds: 0, isMini: true)
+    }
 
     /// Test : une seule série, le plus de pompes possible.
     public static func test(level: Int) -> PlannedSession {
@@ -163,6 +170,14 @@ public enum ProgramEngine {
     public static let stepBackFactor = 0.93
     /// Série jusqu'à l'échec nettement au-dessus du minimum : progrès clair.
     public static let clearProgressRatio = 1.2
+
+    /// Mini-séries des jours de repos : ≈ 40 % du maximum, 2 par jour, jamais jusqu'à la fatigue.
+    public static let miniSetRatio = 0.4
+    public static let miniSetsPerDay = 2
+
+    public static func miniSet(_ state: ProgramState) -> PlannedSession {
+        .mini(target: Int((Double(state.estimatedMax) * miniSetRatio).rounded()))
+    }
 
     /// Pourcentage du maximum estimé pour chaque série, par jour du cycle. Dernière : minimum de la série max.
     public static let dayPercents: [[Double]] = [
