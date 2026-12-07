@@ -17,6 +17,11 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   Repos : 1 min jusqu'à 20 pompes, +15 s par tranche de 15 (2 min max). Test de contrôle toutes les 6 séances.
   Option *Mini-séries les jours de repos* (Profil › Programme) : 2 séries faciles de ≈ 40 % du maximum, qui
   s'arrêtent à l'objectif (méthode « grease the groove », facultative car peu étudiée).
+- **Compte à rebours, jokers, widget** : « Mettez-vous en place… 3, 2, 1 » avant de compter (désactivable dans
+  *Profil › Avancé*) ; la pastille de série montre les jokers (1 gagné tous les 7 jours, 2 au plus, utilisés tout
+  seuls un jour manqué) et les jours protégés ; widget *Aujourd'hui* (petit, moyen, écran verrouillé). Le widget
+  lit les données via le groupe d'apps `group.fr.pushup.app` : compte Apple Developer payant requis, activé par
+  `PUSHUP_APP_GROUP = YES` dans `Config/Local.xcconfig`.
 - **Interface simplifiée (décembre 2026)** : 3 onglets (*Aujourd'hui*, *Progrès*, *Profil*). L'Accueil montre
   l'objectif du jour et LA séance à faire (programme ou libre) avec un seul bouton « Commencer ». Avant la première
   séance, une seule question : « Où posez-vous l'iPhone ? » (debout ou à plat), plus l'option « Ne compter que les

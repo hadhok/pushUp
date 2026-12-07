@@ -58,6 +58,15 @@ final class WorkoutModel {
     /// Début de la séance.
     let startDate = Date()
 
+    /// Compte à rebours avant de compter (secondes restantes) ; nil avant et après.
+    var countdown: Int?
+    static let countdownSeconds = 3.0
+    @ObservationIgnored private let useCountdown: Bool
+    @ObservationIgnored private var started: Bool
+    @ObservationIgnored private var countdownEnd: TimeInterval?
+    /// Pompes vues par la caméra avant la fin du compte à rebours (ignorées).
+    @ObservationIgnored private var countBaseline = 0
+
     @ObservationIgnored let camera: CameraController
     @ObservationIgnored private let coach = SpeechCoach()
     @ObservationIgnored private var announcedFirstSet = false
@@ -73,6 +82,8 @@ final class WorkoutModel {
         let strictness = Strictness(rawValue: UserDefaults.standard.string(forKey: SettingsKey.strictness) ?? "") ?? .standard
         camera = CameraController(mode: mode, strictness: strictness, calibration: CalibrationStore.load(mode))
         voiceEnabled = UserDefaults.standard.object(forKey: SettingsKey.voiceEnabled) as? Bool ?? true
+        useCountdown = UserDefaults.standard.object(forKey: SettingsKey.countdown) as? Bool ?? true
+        started = !useCountdown
         coach.voiceEnabled = voiceEnabled
         camera.onUpdate = { [weak self] update in
             Task { @MainActor in self?.apply(update) }
@@ -135,6 +146,7 @@ final class WorkoutModel {
     func reset() {
         camera.resetCount()
         count = 0
+        countBaseline = 0
         rejectedCount = 0
         feedback = nil
         lastRep = nil
@@ -184,7 +196,6 @@ final class WorkoutModel {
         personVisible = update.personVisible
         depth = update.depth
         phaseLabel = update.phaseLabel
-        count = update.count
         personCount = update.personCount
         fps = update.processingFPS
         signal = update.signal
@@ -193,9 +204,22 @@ final class WorkoutModel {
         up = update.up
         rotationAngle = update.rotationAngle
         frameTime = update.timestamp
-        if firstFrameTime == nil { firstFrameTime = update.timestamp }
         calibration = update.calibration
         if let learned = update.learnedAmplitude { learnedAmplitude = learned }
+
+        // Compte à rebours : on s'installe, rien n'est compté.
+        if !started {
+            count = 0
+            runCountdown(cameraCount: update.count)
+            if !started {
+                if let form = update.form { applyForm(form, personCount: update.personCount) }
+                liveActivity.update(activityState)
+                return
+            }
+        }
+        let total = max(0, update.count - countBaseline)
+        count = total
+        if firstFrameTime == nil { firstFrameTime = update.timestamp }
         if var rep = update.rep {
             rep.time -= firstFrameTime ?? rep.time
             rep.set = guided?.setIndex ?? 0
@@ -217,7 +241,7 @@ final class WorkoutModel {
                 announcedFirstSet = true
                 announceSet(index: 0, plan: g.plan)
             }
-            let events = g.update(total: update.count, now: update.timestamp)
+            let events = g.update(total: total, now: update.timestamp)
             guided = g
             if update.repCompleted, g.phase == .counting {
                 coach.announceRep(g.currentCount)
@@ -225,7 +249,34 @@ final class WorkoutModel {
             speak(events)
             announceRestCountdown()
         } else if update.repCompleted {
-            coach.announceRep(update.count)
+            coach.announceRep(total)
+        }
+    }
+
+    /// « Mettez-vous en place… 3, 2, 1 » dès que la personne est visible, puis le comptage démarre.
+    private func runCountdown(cameraCount: Int) {
+        guard personVisible || countdownEnd != nil else { return }
+        if countdownEnd == nil {
+            countdownEnd = frameTime + Self.countdownSeconds
+            coach.say("Mettez-vous en place", interrupt: true)
+        }
+        let left = Int(((countdownEnd ?? frameTime) - frameTime).rounded(.up))
+        if left > 0 {
+            if left != countdown {
+                countdown = left
+                coach.say("\(left)")
+            }
+            return
+        }
+        countdown = nil
+        started = true
+        countBaseline = cameraCount
+        firstFrameTime = frameTime
+        if let plan = guided?.plan {
+            announcedFirstSet = true
+            announceSet(index: 0, plan: plan)
+        } else {
+            coach.say("C'est parti", interrupt: true)
         }
     }
 
@@ -244,7 +295,7 @@ final class WorkoutModel {
             switch event {
             case .ready:
                 feedback = nil
-                if guided == nil { coach.say("C'est parti", interrupt: true) }
+                if guided == nil && !useCountdown { coach.say("C'est parti", interrupt: true) }
             case .rep(let rep):
                 lastRep = rep
                 if rep.isValid {

@@ -147,53 +147,6 @@ func restText(_ seconds: Int) -> String {
 // Règles : une animation à la fois (0,2 à 0,8 s), seulement pour un fait réel,
 // rien de plus que le chiffre pendant l'effort, fondus simples si « Réduire les animations ».
 
-// MARK: - Formes (dessinées dans un carré de 32 × 40)
-
-private struct FlamePathShape: Shape {
-    /// Points de départ puis triplets (contrôle 1, contrôle 2, arrivée) en coordonnées 32 × 40.
-    let start: CGPoint
-    let curves: [(CGPoint, CGPoint, CGPoint)]
-
-    func path(in rect: CGRect) -> Path {
-        let sx = rect.width / 32, sy = rect.height / 40
-        func p(_ q: CGPoint) -> CGPoint { CGPoint(x: rect.minX + q.x * sx, y: rect.minY + q.y * sy) }
-        var path = Path()
-        path.move(to: p(start))
-        for (c1, c2, end) in curves { path.addCurve(to: p(end), control1: p(c1), control2: p(c2)) }
-        path.closeSubpath()
-        return path
-    }
-}
-
-private func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-
-private enum FlameShapes {
-    static let outer = FlamePathShape(start: pt(16, 2), curves: [
-        (pt(18, 9), pt(27, 14), pt(27, 25)), (pt(27, 33), pt(22, 38), pt(16, 38)),
-        (pt(10, 38), pt(5, 33), pt(5, 25)), (pt(5, 19), pt(9, 15), pt(11, 11)),
-        (pt(12, 15), pt(14, 17), pt(16, 17)), (pt(15, 12), pt(14, 7), pt(16, 2)),
-    ])
-    static let inner = FlamePathShape(start: pt(16, 20), curves: [
-        (pt(17, 24), pt(21, 26), pt(21, 30)), (pt(21, 34), pt(19, 36), pt(16, 36)),
-        (pt(13, 36), pt(11, 34), pt(11, 30)), (pt(11, 27), pt(13, 25), pt(14, 23)),
-        (pt(14.5, 25), pt(15.5, 26), pt(16, 26)), (pt(15.5, 24), pt(15.4, 22), pt(16, 20)),
-    ])
-    static let middle = FlamePathShape(start: pt(16, 12), curves: [
-        (pt(18, 17), pt(24, 20), pt(24, 27)), (pt(24, 33), pt(20, 37), pt(16, 37)),
-        (pt(12, 37), pt(8, 33), pt(8, 27)), (pt(8, 23), pt(11, 20), pt(12, 17)),
-        (pt(13, 20), pt(14.5, 21), pt(16, 21)), (pt(15.2, 18), pt(15, 15), pt(16, 12)),
-    ])
-    static let core = FlamePathShape(start: pt(16, 22), curves: [
-        (pt(17, 25), pt(20, 27), pt(20, 31)), (pt(20, 34), pt(18, 36), pt(16, 36)),
-        (pt(14, 36), pt(12, 34), pt(12, 31)), (pt(12, 29), pt(13.5, 27), pt(14.5, 25.5)),
-        (pt(15, 27), pt(15.5, 27.5), pt(16, 27.5)), (pt(15.6, 26), pt(15.5, 24), pt(16, 22)),
-    ])
-}
-
-extension Color {
-    static let flameAmber = Color(red: 0xFB / 255, green: 0xBF / 255, blue: 0x24 / 255)
-}
-
 // MARK: - Flamme de série
 
 /// Allure de la flamme selon la série de jours.

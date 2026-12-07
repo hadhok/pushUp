@@ -136,7 +136,22 @@ struct WorkoutView: View {
 
     @ViewBuilder
     private var center: some View {
-        if let g = model.guided {
+        if let c = model.countdown {
+            VStack(spacing: 4) {
+                Text("\(c)")
+                    .font(.system(size: 168, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.snappy, value: c)
+                    .foregroundStyle(Color.ringOrange)
+                    .shadow(radius: 8)
+                    .bump(trigger: c, scale: 1.12)
+                    .sensoryFeedback(.impact(weight: .light), trigger: c)
+                Text("Mettez-vous en place")
+                    .font(.title3.bold())
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+        } else if let g = model.guided {
             if g.isFinished {
                 VStack(spacing: 8) {
                     DrawnCheck(size: 88)

@@ -108,6 +108,7 @@ struct SubtitledRow: View {
 struct AdvancedSettingsView: View {
     @AppStorage(SettingsKey.strictness) private var strictness = Strictness.standard.rawValue
     @AppStorage(SettingsKey.showDebugTools) private var showDebugTools = false
+    @AppStorage(SettingsKey.countdown) private var countdown = true
     @State private var calibrationVersion = 0
 
     var body: some View {
@@ -137,6 +138,13 @@ struct AdvancedSettingsView: View {
                 Text("L'app apprend l'amplitude de vos pompes à chaque séance et s'en sert dès la suivante. Réinitialisez si vous changez souvent la distance de l'iPhone.")
             }
             .id(calibrationVersion)
+
+            Section {
+                Toggle("Compte à rebours de 3 s", isOn: $countdown)
+                    .tint(Color.accentOrange)
+            } footer: {
+                Text("Avant de compter : « Mettez-vous en place… 3, 2, 1 ». Les mouvements pendant l'installation ne sont pas comptés.")
+            }
 
             Section {
                 Toggle("Outils de débogage", isOn: $showDebugTools)

@@ -1,5 +1,15 @@
 // Réglages de signature. Votre équipe va dans Local.xcconfig (non versionné), par exemple :
 //   DEVELOPMENT_TEAM = ABCDE12345
 // Ainsi, régénérer le projet Xcode ne fait plus perdre le choix de l'équipe.
+//
+// Widget « Aujourd'hui » : l'app et le widget partagent les données par un groupe d'apps
+// (group.fr.pushup.app), réservé aux comptes Apple Developer payants. Avec un tel compte,
+// ajoutez dans Local.xcconfig :
+//   PUSHUP_APP_GROUP = YES
+// Sans cela, tout fonctionne mais le widget affiche « Ouvrez PushUp ».
 CODE_SIGN_STYLE = Automatic
+PUSHUP_APP_GROUP = NO
 #include? "Local.xcconfig"
+PUSHUP_ENTITLEMENTS_YES = Config/$(TARGET_NAME).entitlements
+PUSHUP_ENTITLEMENTS_NO =
+CODE_SIGN_ENTITLEMENTS = $(PUSHUP_ENTITLEMENTS_$(PUSHUP_APP_GROUP))

@@ -1,6 +1,7 @@
 import PushUpCore
 import SwiftData
 import SwiftUI
+import WidgetKit
 
 /// Séance à lancer (programme ou libre).
 struct WorkoutLaunch: Identifiable {
@@ -27,6 +28,7 @@ struct TodayView: View {
     @State private var now = Date()
     /// Incrémenté quand l'objectif vient d'être atteint : flamme et étincelles, une fois.
     @State private var celebration = 0
+    @State private var showStreakInfo = false
 
     private var calendar: Calendar { .app }
     private var totals: [Date: Int] { PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: calendar) }
@@ -66,7 +68,11 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refresh() }
         }
-        .onChange(of: todayTotal) { _, _ in refreshReminders() }
+        .onChange(of: todayTotal) { _, _ in
+            refreshReminders()
+            publishWidget()
+        }
+        .onChange(of: goal) { _, _ in publishWidget() }
         .sensoryFeedback(.success, trigger: celebration)
     }
 
@@ -80,18 +86,36 @@ struct TodayView: View {
                     .font(.largeTitle.weight(.heavy))
             }
             Spacer()
-            HStack(spacing: 6) {
-                FlameView(streak: streak.current, height: 18)
-                Text("\(streak.current) jour\(streak.current > 1 ? "s" : "")")
-                    .font(.subheadline.bold())
-                    .contentTransition(.numericText())
-                    .bump(trigger: streak.current, scale: 1.2)
+            Button {
+                showStreakInfo = true
+            } label: {
+                HStack(spacing: 6) {
+                    FlameView(streak: streak.current, height: 18)
+                    Text("\(streak.current) jour\(streak.current > 1 ? "s" : "")")
+                        .font(.subheadline.bold())
+                        .contentTransition(.numericText())
+                        .bump(trigger: streak.current, scale: 1.2)
+                    if streak.jokers > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "shield.fill")
+                            Text("\(streak.jokers)")
+                        }
+                        .font(.caption.bold())
+                        .foregroundStyle(Color.accentOrange)
+                    }
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Série de \(streak.current) jours")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Série de \(streak.current) jours, \(streak.jokers) joker\(streak.jokers > 1 ? "s" : "")")
+            .accessibilityHint("Explique la série et les jokers")
+            .popover(isPresented: $showStreakInfo) {
+                StreakInfoView(streak: streak)
+                    .presentationCompactAdaptation(.popover)
+            }
         }
         .padding(.top, 12)
     }
@@ -137,6 +161,10 @@ struct TodayView: View {
     }
 
     private var goalSubtitle: String {
+        if todayTotal < goal, let yesterday = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now)),
+           streak.jokerDays.contains(yesterday) {
+            return "Un joker a protégé votre série hier. À vous de jouer aujourd'hui !"
+        }
         if todayTotal >= goal { return streak.current > 1 ? "Série prolongée : \(streak.current) jours." : "Bravo, à demain !" }
         return streak.current > 0 ? "pour l'objectif du jour et garder votre série." : "pour l'objectif du jour."
     }
@@ -313,6 +341,7 @@ struct TodayView: View {
                 ForEach(week) { day in
                     let isToday = calendar.isDate(day.day, inSameDayAs: now)
                     let done = day.total >= goal
+                    let joker = streak.jokerDays.contains(calendar.startOfDay(for: day.day))
                     VStack(spacing: 6) {
                         Text(day.day.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption.bold())
@@ -321,6 +350,11 @@ struct TodayView: View {
                             .fill(done ? Color.ringOrange : day.total > 0 ? Color.ringOrange.opacity(0.35) : Color(.systemFill))
                             .overlay {
                                 if done { FlameGlyph(color: .white, height: 13) }
+                                if joker {
+                                    Image(systemName: "shield.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.accentOrange)
+                                }
                                 if isToday && !done {
                                     RoundedRectangle(cornerRadius: 8)
                                         .strokeBorder(Color.ringOrange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
@@ -330,7 +364,7 @@ struct TodayView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide))) : \(day.total) pompes\(done ? ", objectif atteint" : "")")
+                    .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide))) : \(day.total) pompes\(done ? ", objectif atteint" : joker ? ", protégé par un joker" : "")")
                 }
             }
         }
@@ -391,6 +425,16 @@ struct TodayView: View {
         program.checkInactivity()
         BadgeCenter.markExistingAsSeen(sessions)
         refreshReminders()
+        publishWidget()
+    }
+
+    /// Met à jour le widget « Aujourd'hui » (s'il y a quelque chose de nouveau).
+    private func publishWidget() {
+        let snapshot = WidgetSnapshot(
+            day: calendar.startOfDay(for: now), todayTotal: todayTotal, goal: goal,
+            streak: streak.current, jokers: streak.jokers
+        )
+        if snapshot.save() { WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind) }
     }
 
     private func refreshReminders() {
@@ -448,5 +492,41 @@ struct SessionRow: View {
                 .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Explication de la série et des jokers (popover de la pastille).
+struct StreakInfoView: View {
+    let streak: StreakInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                FlameView(streak: streak.current, height: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(streak.current) jour\(streak.current > 1 ? "s" : "") de suite")
+                        .font(.headline)
+                    Text("Record : \(streak.best) jour\(streak.best > 1 ? "s" : "")")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "shield.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.accentOrange)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(streak.jokers) joker\(streak.jokers > 1 ? "s" : "") sur \(PushUpStats.maxJokers)")
+                        .font(.headline)
+                    Text("Vous gagnez un joker tous les \(PushUpStats.jokerEvery) jours d'objectif atteint. Un jour manqué en utilise un tout seul : la série continue.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 320)
     }
 }

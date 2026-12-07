@@ -93,6 +93,8 @@ final class WorkoutSession {
 /// Clés des réglages (UserDefaults / @AppStorage).
 enum SettingsKey {
     static let dailyGoal = "dailyGoal"
+    /// Compte à rebours de 3 s avant de compter.
+    static let countdown = "countdown"
     /// Mini-séries les jours de repos du programme.
     static let miniSets = "miniSets"
     static let voiceEnabled = "voiceEnabled"
