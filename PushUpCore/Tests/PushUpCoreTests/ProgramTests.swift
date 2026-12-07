@@ -191,6 +191,30 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertEqual(events.last, .finished)
     }
 
+    func testProjectionReachesGoalWithTestsAndDates() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
+        var s = ProgramEngine.start(goalReps: 40, trainingWeekdays: [2, 4, 6], testMax: 25, at: monday)
+        s.lastSessionAt = nil
+        let plan = ProgramEngine.projection(s, now: monday, calendar: calendar)
+        XCTAssertFalse(plan.isEmpty)
+        XCTAssertTrue(calendar.isDate(plan[0].date, inSameDayAs: monday))
+        XCTAssertTrue(plan.last?.isFinalTest == true)
+        XCTAssertGreaterThanOrEqual(plan.last?.estimatedMax ?? 0, 40)
+        XCTAssertTrue(plan.contains { $0.plan.isTest && !$0.isFinalTest }) // test de contrôle
+        XCTAssertTrue(plan.allSatisfy { [2, 4, 6].contains(calendar.component(.weekday, from: $0.date)) })
+        XCTAssertEqual(zip(plan, plan.dropFirst()).filter { $0.date >= $1.date }.count, 0)
+        // Le maximum estimé ne baisse jamais quand tout est réussi.
+        XCTAssertEqual(zip(plan, plan.dropFirst()).filter { $0.estimatedMax > $1.estimatedMax }.count, 0)
+    }
+
+    func testProjectionOfCompletedProgramIsEmpty() {
+        var s = state(max: 30)
+        s.completed = true
+        XCTAssertTrue(ProgramEngine.projection(s, now: date, calendar: .current).isEmpty)
+    }
+
     func testInactivityTriggersTest() {
         var s = state()
         s.lastSessionAt = date

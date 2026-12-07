@@ -38,6 +38,16 @@ public struct PlannedSession: Sendable, Equatable {
     public var totalTarget: Int { sets.map(\.target).reduce(0, +) }
 }
 
+/// Une séance prévue dans la projection du programme.
+public struct ProjectedSession: Sendable, Equatable {
+    public var date: Date
+    public var plan: PlannedSession
+    /// Maximum estimé au moment de cette séance.
+    public var estimatedMax: Int
+    /// Test final : l'objectif est atteint si le test passe.
+    public var isFinalTest: Bool
+}
+
 public enum Effort: String, Sendable, Codable, CaseIterable {
     case easy, ok, hard
 
@@ -360,6 +370,36 @@ public enum ProgramEngine {
         if isSessionDue(state, now: now, calendar: calendar) { return calendar.startOfDay(for: now) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
         return nextTrainingDay(from: tomorrow, weekdays: state.trainingWeekdays, calendar: calendar)
+    }
+
+    // MARK: - Projection
+
+    /// Projection du programme si chaque séance est réussie tout juste (ressenti « Correct »).
+    /// Les tests de contrôle sont supposés confirmer le maximum estimé ; le dernier élément est le test
+    /// final quand l'objectif est à portée dans la limite de `limit` séances.
+    public static func projection(_ state: ProgramState, now: Date, calendar: Calendar, limit: Int = 150) -> [ProjectedSession] {
+        guard !state.completed else { return [] }
+        var s = state
+        var out: [ProjectedSession] = []
+        var day = nextSessionDay(state, now: now, calendar: calendar)
+        while out.count < limit {
+            let plan = plannedSession(s)
+            let reps: [Int]
+            if plan.isTest {
+                reps = [s.estimatedMax]
+            } else {
+                reps = plan.sets.map(\.target)
+            }
+            let (next, outcome) = apply(setReps: reps, effort: plan.isTest ? nil : .ok, to: s, at: day)
+            var completes = false
+            if case .completed = outcome { completes = true }
+            out.append(ProjectedSession(date: day, plan: plan, estimatedMax: s.estimatedMax, isFinalTest: plan.isTest && completes))
+            if completes || next.completed { break }
+            s = next
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+            day = nextTrainingDay(from: tomorrow, weekdays: s.trainingWeekdays, calendar: calendar)
+        }
+        return out
     }
 
     /// Une séance du programme est-elle à faire aujourd'hui ?

@@ -1,4 +1,5 @@
 import PushUpCore
+import SwiftData
 import SwiftUI
 
 /// Page « Programme » (ouverte depuis Profil) : objectif, niveau, modifications.
@@ -89,6 +90,12 @@ struct ProgramView: View {
                     LabeledContent("Prochaine séance", value: due ? "Aujourd'hui" : nextDay.formatted(.dateTime.weekday(.wide).day()))
                     LabeledContent("Au programme", value: plan.isTest ? "Test du maximum" : plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: " · "))
                     LabeledContent("Jours", value: WeekdayFormatting.describe(state.trainingWeekdays))
+                    NavigationLink {
+                        ProgramPlanView()
+                    } label: {
+                        Label("Voir tout le programme", systemImage: "calendar")
+                            .foregroundStyle(Color.accentOrange)
+                    }
                 } footer: {
                     Text("La séance se lance depuis l'onglet Aujourd'hui.")
                 }
@@ -266,5 +273,153 @@ struct WeekdayPicker: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Le programme en entier à l'instant T : séances faites, puis projection jusqu'au test final
+/// (si chaque séance est réussie ; recalculée après chaque séance).
+struct ProgramPlanView: View {
+    @Environment(ProgramStore.self) private var program
+    @Query(sort: \WorkoutSession.startedAt) private var sessions: [WorkoutSession]
+
+    private var calendar: Calendar { .app }
+
+    private enum Row: Identifiable {
+        case done(WorkoutSession)
+        case planned(Int, ProjectedSession)
+
+        var id: String {
+            switch self {
+            case .done(let s): "d-\(s.id)"
+            case .planned(let i, _): "p-\(i)"
+            }
+        }
+
+        var date: Date {
+            switch self {
+            case .done(let s): s.startedAt
+            case .planned(_, let p): p.date
+            }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let state = program.state {
+                content(state)
+            } else {
+                ContentUnavailableView("Aucun programme", systemImage: "calendar")
+            }
+        }
+        .navigationTitle("Tout le programme")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func content(_ state: ProgramState) -> some View {
+        let done = sessions.filter { $0.startedAt >= state.startedAt && ($0.programLevel != nil || $0.isTest) }
+        let projection = ProgramEngine.projection(state, now: Date(), calendar: calendar)
+        // Premier test sans maximum connu : la suite dépend du résultat.
+        let unknownStart = state.nextIsTest && state.lastTestMax == nil && done.isEmpty
+        let planned = unknownStart ? Array(projection.prefix(1)) : projection
+        let rows = done.map(Row.done) + planned.enumerated().map { Row.planned($0.offset, $0.element) }
+        let weeks = Dictionary(grouping: rows) { calendar.dateInterval(of: .weekOfYear, for: $0.date)?.start ?? $0.date }
+        return List {
+            Section {
+                summary(state, done: done.count, planned: planned, unknownStart: unknownStart)
+            }
+            ForEach(weeks.keys.sorted(), id: \.self) { week in
+                Section(weekTitle(week)) {
+                    ForEach(weeks[week] ?? []) { row in
+                        switch row {
+                        case .done(let session): doneRow(session)
+                        case .planned(_, let p): plannedRow(p)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func summary(_ state: ProgramState, done: Int, planned: [ProjectedSession], unknownStart: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Objectif : \(state.goalReps) d'affilée")
+                .font(.headline)
+            if state.completed {
+                Text("Objectif atteint. Bravo !")
+                    .foregroundStyle(.secondary)
+            } else if unknownStart {
+                Text("La suite se calcule après le test du maximum.")
+                    .foregroundStyle(.secondary)
+            } else if let last = planned.last {
+                if last.isFinalTest {
+                    Text("Test final prévu \(last.date.formatted(.dateTime.weekday(.wide).day().month(.wide))) : encore \(planned.count) séance\(planned.count > 1 ? "s" : ""), environ \(weeksUntil(last.date)) semaine\(weeksUntil(last.date) > 1 ? "s" : "").")
+                } else {
+                    Text("Encore plus de \(planned.count) séances avant le test final.")
+                }
+            }
+            Text("\(done) séance\(done > 1 ? "s" : "") faite\(done > 1 ? "s" : ""). Projection si chaque séance est réussie : elle se recalcule après chaque séance, selon vos résultats et votre ressenti.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func weeksUntil(_ date: Date) -> Int {
+        max(1, Int((date.timeIntervalSince(Date()) / (7 * 86_400)).rounded(.up)))
+    }
+
+    private func weekTitle(_ start: Date) -> String {
+        if let now = calendar.dateInterval(of: .weekOfYear, for: Date()), now.contains(start) { return "Cette semaine" }
+        return "Semaine du \(start.formatted(.dateTime.day().month(.wide)))"
+    }
+
+    private func doneRow(_ session: WorkoutSession) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.startedAt.formatted(.dateTime.weekday(.wide).day()))
+                    .font(.subheadline.weight(.semibold))
+                Text(session.isTest ? "Test : \(session.bestSet) d'affilée" : session.setReps.map(String.init).joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("\(session.count)")
+                .font(.subheadline.bold())
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func plannedRow(_ p: ProjectedSession) -> some View {
+        let isToday = calendar.isDateInToday(p.date)
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: p.isFinalTest ? "flag.checkered" : p.plan.isTest ? "stopwatch" : "circle")
+                .foregroundStyle(isToday || p.isFinalTest ? Color.accentOrange : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isToday ? "Aujourd'hui" : p.date.formatted(.dateTime.weekday(.wide).day()))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isToday ? Color.accentOrange : .primary)
+                Text(detail(p))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !p.plan.isTest {
+                Text("\(p.plan.totalTarget)")
+                    .font(.subheadline.bold())
+                    .monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ p: ProjectedSession) -> String {
+        if p.isFinalTest { return "Test final : le maximum d'affilée, pour valider l'objectif" }
+        if p.plan.isTest { return "Test du maximum (contrôle)" }
+        let sets = p.plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: " · ")
+        return "J\(p.plan.day) · \(sets) · max estimé \(p.estimatedMax)"
     }
 }
