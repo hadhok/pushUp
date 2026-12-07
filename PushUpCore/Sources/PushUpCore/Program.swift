@@ -354,6 +354,14 @@ public enum ProgramEngine {
         return start
     }
 
+    /// Jour de la prochaine séance : aujourd'hui si elle est à faire, sinon le prochain jour d'entraînement
+    /// à partir de demain (la séance du jour est déjà faite, ou ce n'est pas un jour d'entraînement).
+    public static func nextSessionDay(_ state: ProgramState, now: Date, calendar: Calendar) -> Date {
+        if isSessionDue(state, now: now, calendar: calendar) { return calendar.startOfDay(for: now) }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        return nextTrainingDay(from: tomorrow, weekdays: state.trainingWeekdays, calendar: calendar)
+    }
+
     /// Une séance du programme est-elle à faire aujourd'hui ?
     public static func isSessionDue(_ state: ProgramState, now: Date, calendar: Calendar) -> Bool {
         guard !state.completed, isTrainingDay(now, weekdays: state.trainingWeekdays, calendar: calendar) else { return false }

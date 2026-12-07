@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Couleurs et composants communs de l'interface (maquette de décembre 2026).
 extension Color {
@@ -7,8 +8,17 @@ extension Color {
     /// Orange vif des anneaux, barres et graphiques.
     static let ringOrange = Color(red: 0xF9 / 255, green: 0x73 / 255, blue: 0x16 / 255)
     /// Fond orange pâle (cases des séries, sélection).
-    static let softOrange = Color(red: 0xFF / 255, green: 0xF1 / 255, blue: 0xE6 / 255)
-    static let softOrangeStrong = Color(red: 0xFD / 255, green: 0xD9 / 255, blue: 0xBF / 255)
+    /// Adaptés au mode sombre (brun orangé foncé) pour que le texte reste lisible.
+    static let softOrange = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0x3A / 255, green: 0x22 / 255, blue: 0x14 / 255, alpha: 1)
+            : UIColor(red: 0xFF / 255, green: 0xF1 / 255, blue: 0xE6 / 255, alpha: 1)
+    })
+    static let softOrangeStrong = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0x5C / 255, green: 0x2E / 255, blue: 0x12 / 255, alpha: 1)
+            : UIColor(red: 0xFD / 255, green: 0xD9 / 255, blue: 0xBF / 255, alpha: 1)
+    })
 }
 
 /// Le bouton principal d'un écran (un seul par écran).

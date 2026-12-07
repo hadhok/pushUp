@@ -211,6 +211,11 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertFalse(ProgramEngine.isSessionDue(s, now: monday.addingTimeInterval(3600), calendar: calendar))
         let next = ProgramEngine.nextTrainingDay(from: tuesday, weekdays: [2], calendar: calendar)
         XCTAssertEqual(calendar.component(.weekday, from: next), 2)
+        // Séance du lundi faite : la prochaine est le lundi suivant, pas aujourd'hui.
+        let after = ProgramEngine.nextSessionDay(s, now: monday.addingTimeInterval(3600), calendar: calendar)
+        XCTAssertEqual(calendar.dateComponents([.day], from: calendar.startOfDay(for: monday), to: after).day, 7)
+        s.lastSessionAt = nil
+        XCTAssertTrue(calendar.isDate(ProgramEngine.nextSessionDay(s, now: monday, calendar: calendar), inSameDayAs: monday))
     }
 }
 

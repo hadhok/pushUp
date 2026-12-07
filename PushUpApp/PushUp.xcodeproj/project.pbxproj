@@ -259,11 +259,11 @@
 				};
 			};
 			buildConfigurationList = D69D5E115CB91B12596C7C3E /* Build configuration list for PBXProject "PushUp" */;
-			developmentRegion = en;
+			developmentRegion = fr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
-				en,
+				fr,
 			);
 			mainGroup = 04ADC7C8076886DB4DA8FE1D;
 			minimizedProjectReferenceProxies = 1;

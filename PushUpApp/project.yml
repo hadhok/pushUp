@@ -5,6 +5,8 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  # App en français : dates et jours en français quelle que soit la langue de l'iPhone.
+  developmentLanguage: fr
 packages:
   PushUpCore:
     path: ../PushUpCore

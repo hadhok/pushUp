@@ -54,7 +54,7 @@ struct ProgramView: View {
 
     private func overview(_ state: ProgramState) -> some View {
         let plan = ProgramEngine.plannedSession(state)
-        let nextDay = ProgramEngine.nextTrainingDay(from: Date(), weekdays: state.trainingWeekdays, calendar: .app)
+        let nextDay = ProgramEngine.nextSessionDay(state, now: Date(), calendar: .app)
         let due = ProgramEngine.isSessionDue(state, now: Date(), calendar: .app)
         return List {
             Section {

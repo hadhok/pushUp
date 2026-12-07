@@ -234,7 +234,7 @@ struct TodayView: View {
     }
 
     private func restDayCard(_ state: ProgramState, plan: PlannedSession) -> some View {
-        let next = ProgramEngine.nextTrainingDay(from: now, weekdays: state.trainingWeekdays, calendar: calendar)
+        let next = ProgramEngine.nextSessionDay(state, now: now, calendar: calendar)
         return freeCard(
             eyebrow: "Séance libre",
             title: "Jour de repos pour le programme",
@@ -253,7 +253,7 @@ struct TodayView: View {
         let target = mini.sets.first?.target ?? 1
         let done = miniSetsToday
         let total = ProgramEngine.miniSetsPerDay
-        let next = ProgramEngine.nextTrainingDay(from: now, weekdays: state.trainingWeekdays, calendar: calendar)
+        let next = ProgramEngine.nextSessionDay(state, now: now, calendar: calendar)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Eyebrow(text: "Jour de repos · mini-séries")
