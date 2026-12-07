@@ -101,6 +101,12 @@ enum SettingsKey {
     /// Amplitude apprise par mode (fraction de l'image), pour le calibrage automatique.
     static func calibration(_ mode: DetectionMode) -> String { "calibration.\(mode.rawValue)" }
     static let seenBadges = "badges.seen"
+    /// Position de l'iPhone choisie avant la première séance (PhonePlacement), vide tant qu'elle n'est pas choisie.
+    static let placement = "placement"
+    /// « Ne compter que les pompes bien faites » (mode Technique).
+    static let formCheck = "formCheck"
+    static let showDebugTools = "showDebugTools"
+    static let onboardingDone = "onboardingDone"
     static let programCompletions = "program.completions"
 }
 
@@ -141,6 +147,48 @@ enum DetectionMode: String, CaseIterable, Identifiable {
         case .floor: "Posez l'iPhone à plat au sol, écran vers le haut, sous votre tête."
         case .form: "Posez l'iPhone debout, de profil, à 1,5–2,5 m : tout le corps doit être visible. Les pompes incomplètes ne comptent pas."
         }
+    }
+}
+
+/// Où l'iPhone est posé pendant la séance.
+enum PhonePlacement: String, CaseIterable {
+    /// Debout, à 1–2 m.
+    case stand
+    /// À plat au sol, sous la tête.
+    case floor
+
+    var label: String {
+        switch self {
+        case .stand: "Debout"
+        case .floor: "À plat"
+        }
+    }
+}
+
+/// Mode de détection déduit de la position de l'iPhone et de l'option « pompes bien faites ».
+enum WorkoutPreferences {
+    static var placement: PhonePlacement? {
+        PhonePlacement(rawValue: UserDefaults.standard.string(forKey: SettingsKey.placement) ?? "")
+    }
+
+    static var mode: DetectionMode {
+        mode(placement: placement ?? .stand, formCheck: UserDefaults.standard.bool(forKey: SettingsKey.formCheck))
+    }
+
+    static func mode(placement: PhonePlacement, formCheck: Bool) -> DetectionMode {
+        switch placement {
+        case .floor: .floor
+        case .stand: formCheck ? .form : .body
+        }
+    }
+
+    /// Reprend le mode choisi avec l'ancienne interface, pour ne pas reposer la question.
+    static func migrateLegacyMode() {
+        let defaults = UserDefaults.standard
+        guard placement == nil, let raw = defaults.string(forKey: SettingsKey.detectionMode),
+              let legacy = DetectionMode(rawValue: raw) else { return }
+        defaults.set(legacy == .floor ? PhonePlacement.floor.rawValue : PhonePlacement.stand.rawValue, forKey: SettingsKey.placement)
+        defaults.set(legacy == .form, forKey: SettingsKey.formCheck)
     }
 }
 

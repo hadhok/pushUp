@@ -3,18 +3,11 @@ import PushUpCore
 import SwiftData
 import SwiftUI
 
-/// Onglet « Progrès » (§4.5) : graphiques, records, historique.
+/// Onglet « Progrès » : 14 jours, 3 records, défi du mois, badges, historique.
 struct ProgressScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \WorkoutSession.startedAt, order: .reverse) private var sessions: [WorkoutSession]
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
-    @State private var range: ChartRange = .days
-
-    enum ChartRange: String, CaseIterable, Identifiable {
-        case days = "14 jours"
-        case weeks = "12 semaines"
-        var id: String { rawValue }
-    }
 
     private var calendar: Calendar { .app }
     private var entries: [StatEntry] { sessions.map(\.statEntry) }
@@ -29,31 +22,11 @@ struct ProgressScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Picker("Période", selection: $range) {
-                        ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    chart
-                        .frame(height: 220)
-                        .padding(.vertical, 8)
+                Section { overview }
+                if let challenge = monthlyChallenge {
+                    Section { MonthlyChallengeCard(challenge: challenge) }
                 }
-
-                Section("Records") {
-                    recordsGrid
-                }
-
-                Section {
-                    ChallengesSection(challenges: ChallengeEngine.current(sessions.map(\.badgeRecord), goal: goal, today: Date(), calendar: calendar))
-                    NavigationLink {
-                        BadgesView()
-                    } label: {
-                        let unlocked = BadgeCenter.evaluate(sessions).filter(\.isUnlocked).count
-                        Label("Badges : \(unlocked) / \(BadgeEngine.all.count)", systemImage: "medal.fill")
-                    }
-                } header: {
-                    Text("Défis et badges")
-                }
+                Section { badgesRow }
 
                 if sessions.isEmpty {
                     Section {
@@ -73,10 +46,10 @@ struct ProgressScreen: View {
                                     SessionRow(session: session)
                                 }
                             }
-                                .onDelete { offsets in delete(offsets.map { group.sessions[$0] }) }
+                            .onDelete { offsets in delete(offsets.map { group.sessions[$0] }) }
                         } header: {
                             HStack {
-                                Text(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                                Text(dayTitle(group.day))
                                 Spacer()
                                 Text("\(group.sessions.map(\.count).reduce(0, +)) pompes")
                             }
@@ -88,60 +61,88 @@ struct ProgressScreen: View {
         }
     }
 
-    // MARK: - Graphique
+    private func dayTitle(_ day: Date) -> String {
+        if calendar.isDateInToday(day) { return "Aujourd'hui" }
+        if calendar.isDateInYesterday(day) { return "Hier" }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
 
-    @ViewBuilder
-    private var chart: some View {
-        switch range {
-        case .days:
-            let days = PushUpStats.lastDays(14, totals: totals, today: Date(), calendar: calendar)
+    // MARK: - 14 jours et records
+
+    private var overview: some View {
+        let days = PushUpStats.lastDays(14, totals: totals, today: Date(), calendar: calendar)
+        let average = days.map(\.total).reduce(0, +) / max(days.count, 1)
+        let records = PushUpStats.records(entries, totals: totals)
+        let streak = PushUpStats.streak(totals: totals, goal: goal, today: Date(), calendar: calendar)
+        let bestSet = sessions.map(\.bestSet).max() ?? 0
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("14 derniers jours")
+                    .font(.headline)
+                Spacer()
+                Text("moy. \(average) / jour")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
             Chart {
                 ForEach(days) { day in
                     BarMark(x: .value("Jour", day.day, unit: .day), y: .value("Pompes", day.total))
-                        .foregroundStyle(day.total >= goal ? Color.orange : Color.orange.opacity(0.45))
-                        .cornerRadius(4)
+                        .foregroundStyle(day.total >= goal ? Color.ringOrange : Color.ringOrange.opacity(0.4))
+                        .cornerRadius(3)
                 }
                 RuleMark(y: .value("Objectif", goal))
                     .foregroundStyle(.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .annotation(position: .top, alignment: .leading) {
-                        Text("Objectif \(goal)").font(.caption2).foregroundStyle(.secondary)
-                    }
             }
             .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 2)) { _ in
+                AxisMarks(values: .stride(by: .day, count: 3)) { _ in
                     AxisValueLabel(format: .dateTime.day().month(.narrow))
                 }
             }
-        case .weeks:
-            let weeks = PushUpStats.lastWeeks(12, totals: totals, today: Date(), calendar: calendar)
-            Chart(weeks) { week in
-                BarMark(x: .value("Semaine", week.day, unit: .weekOfYear), y: .value("Pompes", week.total))
-                    .foregroundStyle(Color.orange)
-                    .cornerRadius(4)
-            }
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .weekOfYear, count: 2)) { _ in
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
-                }
+            .frame(height: 130)
+            HStack {
+                StatColumn(value: records.totalPushUps.formatted(), label: "au total")
+                StatColumn(value: "\(bestSet)", label: "record d'affilée")
+                StatColumn(value: "\(streak.best) j", label: "meilleure série")
             }
         }
+        .padding(.vertical, 6)
     }
 
-    // MARK: - Records
+    // MARK: - Défi et badges
 
-    private var recordsGrid: some View {
-        let records = PushUpStats.records(entries, totals: totals)
-        let streak = PushUpStats.streak(totals: totals, goal: goal, today: Date(), calendar: calendar)
-        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            RecordTile(value: "\(records.totalPushUps)", label: "pompes au total", icon: "sum")
-            RecordTile(value: "\(records.bestSession)", label: "meilleure séance", icon: "trophy.fill")
-            RecordTile(value: "\(records.bestDay?.total ?? 0)", label: "meilleur jour", icon: "calendar")
-            RecordTile(value: "\(streak.best)", label: "plus longue série (jours)", icon: "flame.fill")
-            RecordTile(value: "\(records.sessionCount)", label: "séances", icon: "list.number")
-            RecordTile(value: "\(records.activeDays)", label: "jours actifs", icon: "checkmark.circle.fill")
+    private var monthlyChallenge: Challenge? {
+        ChallengeEngine.current(sessions.map(\.badgeRecord), goal: goal, today: Date(), calendar: calendar)
+            .first { $0.kind == .monthlyVolume }
+    }
+
+    private var badgesRow: some View {
+        let statuses = BadgeCenter.evaluate(sessions)
+        let unlocked = statuses.filter(\.isUnlocked)
+        let next = statuses.filter { !$0.isUnlocked }.max { $0.progress < $1.progress }
+        return NavigationLink {
+            BadgesView()
+        } label: {
+            HStack(spacing: 12) {
+                HStack(spacing: -12) {
+                    ForEach(Array(unlocked.suffix(3).enumerated()), id: \.offset) { _, status in
+                        BadgeMedal(badge: status.badge, size: 36)
+                            .overlay(Circle().stroke(Color(.secondarySystemGroupedBackground), lineWidth: 2))
+                    }
+                    if unlocked.isEmpty, let next {
+                        BadgeMedal(badge: next.badge, unlocked: false, size: 36)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Défis et badges")
+                        .font(.headline)
+                    Text("\(unlocked.count) sur \(statuses.count)" + (next.map { " · prochain : \($0.badge.title)" } ?? ""))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
         }
-        .padding(.vertical, 4)
     }
 
     private func delete(_ items: [WorkoutSession]) {
@@ -150,25 +151,51 @@ struct ProgressScreen: View {
     }
 }
 
-private struct RecordTile: View {
+private struct StatColumn: View {
     let value: String
     let label: String
-    let icon: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: icon)
-                .foregroundStyle(.orange)
+        VStack(spacing: 2) {
             Text(value)
-                .font(.title2.bold())
+                .font(.title3.bold())
                 .monospacedDigit()
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.background.tertiary, in: RoundedRectangle(cornerRadius: 14))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MonthlyChallengeCard: View {
+    let challenge: Challenge
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Défi du mois")
+                    .font(.headline)
+                Spacer()
+                if challenge.isCompleted {
+                    Label("Réussi", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.green)
+                }
+            }
+            HStack {
+                Text("\(challenge.target.formatted()) pompes en \(challenge.period.start.formatted(.dateTime.month(.wide)))")
+                Spacer()
+                Text("\(challenge.value.formatted()) / \(challenge.target.formatted())")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .font(.subheadline)
+            ProgressView(value: challenge.progress)
+                .tint(challenge.isCompleted ? .green : Color.ringOrange)
+        }
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 }

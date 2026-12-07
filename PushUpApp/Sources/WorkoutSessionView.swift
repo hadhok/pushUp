@@ -2,6 +2,27 @@ import PushUpCore
 import SwiftUI
 import UIKit
 
+/// Lancement d'une séance : position de l'iPhone (la première fois seulement), puis la séance.
+struct WorkoutFlowView: View {
+    let plan: PlannedSession?
+    let onFinish: (WorkoutResult) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var ready = WorkoutPreferences.placement != nil
+
+    var body: some View {
+        if ready {
+            WorkoutSessionView(mode: WorkoutPreferences.mode, plan: plan, onFinish: onFinish)
+        } else {
+            SetupView(
+                context: plan == nil ? "Séance libre" : "Séance du programme",
+                onStart: { ready = true },
+                onCancel: { dismiss() }
+            )
+        }
+    }
+}
+
 /// Séance en plein écran : demande l'accès à la caméra si besoin, puis affiche l'écran de comptage.
 struct WorkoutSessionView: View {
     /// Appelé à la fin avec le résultat de la séance.

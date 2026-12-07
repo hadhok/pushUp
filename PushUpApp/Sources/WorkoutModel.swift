@@ -50,7 +50,7 @@ final class WorkoutModel {
     private(set) var repLog: [RepSample] = []
     @ObservationIgnored private var firstFrameTime: TimeInterval?
 
-    var showSkeleton = true
+    var showSkeleton = false
     var showDebug = false
     var voiceEnabled: Bool {
         didSet { coach.voiceEnabled = voiceEnabled }

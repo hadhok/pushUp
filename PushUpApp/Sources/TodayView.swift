@@ -2,82 +2,62 @@ import PushUpCore
 import SwiftData
 import SwiftUI
 
-/// Résumé affiché à la fin d'une séance.
-struct SessionSummary: Identifiable {
+/// Séance à lancer (programme ou libre).
+struct WorkoutLaunch: Identifiable {
     let id = UUID()
-    let count: Int
-    let todayTotal: Int
-    let goal: Int
-    let goalJustReached: Bool
-    let streak: Int
-    var reps: [RepSample] = []
-    var newBadges: [Badge] = []
+    /// nil : séance libre.
+    let plan: PlannedSession?
 }
 
-/// Onglet « Aujourd'hui » (§4.1) : objectif du jour, série, semaine, lancement d'une séance.
+/// Onglet « Aujourd'hui » : objectif du jour, la séance à faire (un seul bouton), la semaine.
 struct TodayView: View {
-    /// Ouvre l'onglet Programme.
-    var openProgram: () -> Void = {}
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ProgramStore.self) private var program
     @Query(sort: \WorkoutSession.startedAt, order: .reverse) private var sessions: [WorkoutSession]
     @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
-    @Environment(ProgramStore.self) private var program
-    @AppStorage(SettingsKey.detectionMode) private var detectionMode = DetectionMode.body.rawValue
 
-    @State private var showWorkout = false
+    @State private var launch: WorkoutLaunch?
     @State private var showManualEntry = false
-    @State private var summary: SessionSummary?
-    /// Résumé à afficher une fois l'écran de séance fermé (on ne peut pas présenter pendant la fermeture).
-    @State private var pendingSummary: SessionSummary?
+    @State private var showProgramSetup = false
+    @State private var sessionEnd: SessionEnd?
+    /// Bilan à afficher une fois l'écran de séance fermé (on ne peut pas présenter pendant la fermeture).
+    @State private var pendingEnd: SessionEnd?
     @State private var now = Date()
 
     private var calendar: Calendar { .app }
     private var totals: [Date: Int] { PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: calendar) }
     private var todayTotal: Int { PushUpStats.total(on: now, totals, calendar: calendar) }
     private var streak: StreakInfo { PushUpStats.streak(totals: totals, goal: goal, today: now, calendar: calendar) }
-    private var todaySessions: [WorkoutSession] {
-        sessions.filter { calendar.isDate($0.startedAt, inSameDayAs: now) }
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
                     goalCard
-                    programCard
-                    streakCard
+                    sessionCard
                     weekCard
-                    startButton
-                    if !todaySessions.isEmpty { todayList }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
-            .navigationTitle("Aujourd'hui")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showManualEntry = true
-                    } label: {
-                        Label("Ajouter manuellement", systemImage: "plus")
-                    }
-                }
-            }
+            .background(Color(.systemGroupedBackground))
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .fullScreenCover(isPresented: $showWorkout, onDismiss: {
-            summary = pendingSummary
-            pendingSummary = nil
-        }) {
-            WorkoutSessionView(mode: DetectionMode(rawValue: detectionMode) ?? .body) { result in
-                save(result)
+        .fullScreenCover(item: $launch, onDismiss: {
+            sessionEnd = pendingEnd
+            pendingEnd = nil
+        }) { launch in
+            WorkoutFlowView(plan: launch.plan) { result in
+                handle(result, plan: launch.plan)
             }
         }
-        .sheet(isPresented: $showManualEntry) {
-            ManualEntryView()
-        }
-        .sheet(item: $summary) { summary in
-            SessionSummaryView(summary: summary)
-                .presentationDetents(summary.reps.count >= SessionAnalysis.minimumReps || !summary.newBadges.isEmpty ? [.medium, .large] : [.medium])
+        .sheet(isPresented: $showManualEntry) { ManualEntryView() }
+        .sheet(isPresented: $showProgramSetup) { ProgramSetupView(existing: program.state) }
+        .sheet(item: $sessionEnd) { end in
+            SessionEndView(end: end) { effort in commit(end, effort: effort) }
+                .presentationDetents([.large])
         }
         .onAppear(perform: refresh)
         .onChange(of: scenePhase) { _, phase in
@@ -86,209 +66,259 @@ struct TodayView: View {
         .onChange(of: todayTotal) { _, _ in refreshReminders() }
     }
 
-    // MARK: - Cartes
+    // MARK: - En-tête
 
-    /// Programme en cours : prochaine séance (ou invitation à en créer un).
-    private var programCard: some View {
-        Button(action: openProgram) {
-            HStack(spacing: 16) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.title)
-                    .foregroundStyle(.orange)
-                    .frame(width: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    if let state = program.state {
-                        let plan = ProgramEngine.plannedSession(state)
-                        let due = ProgramEngine.isSessionDue(state, now: now, calendar: calendar)
-                        Text(state.completed ? "Programme terminé 🏆" : due ? "Séance du programme aujourd'hui" : "Programme : prochaine séance")
-                            .font(.headline)
-                        Text(state.completed
-                             ? "Objectif \(state.goalReps) atteint"
-                             : plan.isTest ? "Test du maximum" : "Niveau \(plan.level) · Jour \(plan.day) · \(plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: "-"))")
-                            .font(.subheadline)
-                            .foregroundStyle(due ? .orange : .secondary)
-                    } else {
-                        Text("Programme personnalisé")
-                            .font(.headline)
-                        Text("Fixez un objectif et progressez à votre niveau")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.tertiary)
+    private var header: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Eyebrow(text: now.formatted(.dateTime.weekday(.wide).day().month(.wide)), color: .secondary)
+                Text("Aujourd'hui")
+                    .font(.largeTitle.weight(.heavy))
             }
-            .padding()
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+            Spacer()
+            HStack(spacing: 6) {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(streak.current > 0 ? Color.accentOrange : .secondary)
+                Text("\(streak.current) jour\(streak.current > 1 ? "s" : "")")
+                    .font(.subheadline.bold())
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Série de \(streak.current) jours")
         }
-        .buttonStyle(.plain)
+        .padding(.top, 12)
     }
 
+    // MARK: - Objectif du jour
+
     private var goalCard: some View {
-        VStack(spacing: 12) {
-            ProgressRing(progress: Double(todayTotal) / Double(max(goal, 1)), lineWidth: 22) {
-                VStack(spacing: 2) {
+        HStack(spacing: 20) {
+            ProgressRing(progress: Double(todayTotal) / Double(max(goal, 1)), lineWidth: 14) {
+                VStack(spacing: 0) {
                     Text("\(todayTotal)")
-                        .font(.system(size: 56, weight: .heavy, design: .rounded))
+                        .font(.system(size: 30, weight: .heavy, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Text("sur \(goal)")
-                        .font(.headline)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 210, height: 210)
+            .frame(width: 112, height: 112)
             .animation(.spring, value: todayTotal)
 
-            Text(goalMessage)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 24))
-    }
-
-    private var goalMessage: String {
-        let remaining = goal - todayTotal
-        if remaining <= 0 { return "Objectif du jour atteint 🎉" }
-        return "Encore \(remaining) pompe\(remaining > 1 ? "s" : "") pour l'objectif du jour"
-    }
-
-    private var streakCard: some View {
-        HStack(spacing: 16) {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 34))
-                .foregroundStyle(streak.current > 0 ? .orange : .secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(streak.current) jour\(streak.current > 1 ? "s" : "") de suite")
+            VStack(alignment: .leading, spacing: 6) {
+                Text(goalTitle)
                     .font(.title3.bold())
-                Text(streakSubtitle)
+                Text(goalSubtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
-            if streak.jokers > 0 {
-                VStack(spacing: 2) {
-                    Text(String(repeating: "🛡️", count: streak.jokers))
-                    Text("joker\(streak.jokers > 1 ? "s" : "")")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(streak.jokers) joker\(streak.jokers > 1 ? "s" : "") en réserve")
-            }
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+        .card()
     }
 
-    private var streakSubtitle: String {
-        if streak.current == 0 { return "Atteignez l'objectif aujourd'hui pour démarrer une série" }
-        if !streak.todayDone { return "Atteignez l'objectif aujourd'hui pour la prolonger" }
-        return "Record : \(streak.best) jour\(streak.best > 1 ? "s" : "")"
+    private var goalTitle: String {
+        let remaining = goal - todayTotal
+        if remaining <= 0 { return "Objectif atteint !" }
+        return "Encore \(remaining) pompe\(remaining > 1 ? "s" : "")"
     }
+
+    private var goalSubtitle: String {
+        if todayTotal >= goal { return streak.current > 1 ? "Série prolongée : \(streak.current) jours." : "Bravo, à demain !" }
+        return streak.current > 0 ? "pour l'objectif du jour et garder votre série." : "pour l'objectif du jour."
+    }
+
+    // MARK: - La séance à faire
+
+    @ViewBuilder
+    private var sessionCard: some View {
+        if let state = program.state, !state.completed {
+            let plan = ProgramEngine.plannedSession(state)
+            if ProgramEngine.isSessionDue(state, now: now, calendar: calendar) {
+                programCard(plan)
+            } else {
+                restDayCard(state, plan: plan)
+            }
+        } else if let state = program.state {
+            freeCard(
+                eyebrow: "Programme terminé",
+                title: "Objectif de \(state.goalReps) d'affilée atteint",
+                detail: "Fixez-vous un nouveau défi, ou continuez en séance libre.",
+                secondary: ("Nouvel objectif", { showProgramSetup = true })
+            )
+        } else {
+            freeCard(
+                eyebrow: "Séance libre",
+                title: "Faites vos pompes, l'iPhone compte",
+                detail: "Envie d'un plan pour progresser ? Le programme vous propose des séances à votre niveau.",
+                secondary: ("Créer un programme", { showProgramSetup = true })
+            )
+        }
+    }
+
+    private func programCard(_ plan: PlannedSession) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Eyebrow(text: "Séance du programme")
+                Spacer()
+                Text(plan.isTest ? "Test" : "Niveau \(plan.level) · Jour \(plan.day)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if plan.isTest {
+                Text("Test : le maximum d'affilée")
+                    .font(.title2.weight(.heavy))
+                Text("Une seule série, le plus de pompes possible sans pause. Le résultat règle votre niveau.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("\(plan.totalTarget) pompes en \(plan.sets.count) séries")
+                    .font(.title2.weight(.heavy))
+                SetChips(plan: plan)
+                Text(planExplanation(plan))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            PrimaryButton(title: "Commencer", systemImage: "play.fill") {
+                launch = WorkoutLaunch(plan: plan)
+            }
+            secondaryLinks(("Séance libre", { launch = WorkoutLaunch(plan: nil) }))
+        }
+        .card()
+    }
+
+    private func restDayCard(_ state: ProgramState, plan: PlannedSession) -> some View {
+        let next = ProgramEngine.nextTrainingDay(from: now, weekdays: state.trainingWeekdays, calendar: calendar)
+        return freeCard(
+            eyebrow: "Séance libre",
+            title: "Jour de repos pour le programme",
+            detail: "Prochaine séance du programme : \(next.formatted(.dateTime.weekday(.wide).day())). Vous pouvez quand même faire des pompes pour l'objectif du jour.",
+            secondary: ("Avancer la séance du programme", { launch = WorkoutLaunch(plan: plan) })
+        )
+    }
+
+    private func freeCard(eyebrow: String, title: String, detail: String, secondary: (String, () -> Void)) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Eyebrow(text: eyebrow)
+            Text(title)
+                .font(.title2.weight(.heavy))
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            PrimaryButton(title: "Commencer", systemImage: "play.fill") {
+                launch = WorkoutLaunch(plan: nil)
+            }
+            secondaryLinks(secondary)
+        }
+        .card()
+    }
+
+    private func secondaryLinks(_ first: (String, () -> Void)) -> some View {
+        ViewThatFits {
+            HStack(spacing: 24) {
+                Button(first.0, action: first.1)
+                Button("Ajouter à la main") { showManualEntry = true }
+            }
+            VStack(spacing: 8) {
+                Button(first.0, action: first.1)
+                Button("Ajouter à la main") { showManualEntry = true }
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .tint(Color.accentOrange)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func planExplanation(_ plan: PlannedSession) -> String {
+        var text = "Le chiffre = pompes à faire dans la série."
+        if let last = plan.sets.last, last.isMax {
+            text += " Dernière série : au moins \(last.target), puis le plus possible."
+        }
+        return text + " \(restText(plan.restSeconds)) de repos entre chaque."
+    }
+
+    // MARK: - Semaine
 
     private var weekCard: some View {
         let week = PushUpStats.currentWeek(totals: totals, today: now, calendar: calendar)
-        return HStack {
-            ForEach(week) { day in
-                let isToday = calendar.isDate(day.day, inSameDayAs: now)
-                let isFuture = day.day > now
-                VStack(spacing: 6) {
-                    Text(day.day.formatted(.dateTime.weekday(.narrow)))
-                        .font(.caption.bold())
-                        .foregroundStyle(isToday ? .orange : .secondary)
-                    ProgressRing(progress: isFuture ? 0 : Double(day.total) / Double(max(goal, 1)), lineWidth: 5) {
-                        if day.total >= goal {
-                            Image(systemName: "checkmark")
-                                .font(.caption.bold())
-                                .foregroundStyle(.orange)
-                        }
-                    }
-                    .frame(width: 34, height: 34)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide))) : \(day.total) pompes")
-            }
-        }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
-    }
-
-    private var startButton: some View {
-        VStack(spacing: 10) {
-            Picker("Position de l'iPhone", selection: $detectionMode) {
-                ForEach(DetectionMode.allCases) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            Text((DetectionMode(rawValue: detectionMode) ?? .body).hint)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            startButtonCore
-        }
-    }
-
-    private var startButtonCore: some View {
-        Button {
-            showWorkout = true
-        } label: {
-            Label("Commencer une séance", systemImage: "play.fill")
-                .font(.title3.bold())
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .tint(.orange)
-    }
-
-    private var todayList: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Séances du jour")
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Cette semaine")
                 .font(.headline)
-            ForEach(todaySessions) { session in
-                SessionRow(session: session)
-                if session.id != todaySessions.last?.id { Divider() }
+            HStack(spacing: 6) {
+                ForEach(week) { day in
+                    let isToday = calendar.isDate(day.day, inSameDayAs: now)
+                    let done = day.total >= goal
+                    VStack(spacing: 6) {
+                        Text(day.day.formatted(.dateTime.weekday(.narrow)))
+                            .font(.caption.bold())
+                            .foregroundStyle(isToday ? Color.accentOrange : .secondary)
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(done ? Color.ringOrange : day.total > 0 ? Color.ringOrange.opacity(0.35) : Color(.systemFill))
+                            .overlay {
+                                if isToday && !done {
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .strokeBorder(Color.ringOrange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                                }
+                            }
+                            .frame(height: 28)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide))) : \(day.total) pompes\(done ? ", objectif atteint" : "")")
+                }
             }
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+        .card(padding: 16)
     }
 
-    // MARK: - Actions
+    // MARK: - Fin de séance
 
-    private func save(_ result: WorkoutResult) {
-        let count = result.count
-        let startedAt = result.startedAt
-        guard count > 0 else { return }
+    private func handle(_ result: WorkoutResult, plan: PlannedSession?) {
+        guard result.count > 0 else { return }
         now = Date()
         var updated = totals
-        updated[calendar.startOfDay(for: startedAt), default: 0] += count
+        updated[calendar.startOfDay(for: result.startedAt), default: 0] += result.count
         let before = todayTotal
         let after = PushUpStats.total(on: now, updated, calendar: calendar)
         let session = WorkoutSession(
-            startedAt: startedAt, duration: result.duration, count: count, source: .camera, reps: result.reps, mode: result.mode
+            startedAt: result.startedAt, duration: result.duration, count: result.count, source: .camera,
+            isTest: plan?.isTest ?? false,
+            programLevel: plan.flatMap { $0.isTest ? nil : $0.level },
+            programDay: plan.flatMap { $0.isTest ? nil : $0.day },
+            setReps: result.setReps, reps: result.reps, mode: result.mode
         )
         context.insert(session)
         try? context.save()
-        let newBadges = BadgeCenter.consumeNew(BadgeCenter.evaluate(sessions.filter { $0.id != session.id } + [session]))
-        pendingSummary = SessionSummary(
-            count: count,
+        let badges = BadgeCenter.consumeNew(BadgeCenter.evaluate(sessions.filter { $0.id != session.id } + [session]))
+        pendingEnd = SessionEnd(
+            result: result,
+            plan: plan,
+            programBefore: plan == nil ? nil : program.state,
             todayTotal: after,
             goal: goal,
             goalJustReached: before < goal && after >= goal,
             streak: PushUpStats.streak(totals: updated, goal: goal, today: now, calendar: calendar).current,
-            reps: result.reps,
-            newBadges: newBadges
+            newBadges: badges
         )
+    }
+
+    /// À la fermeture du bilan : le programme avance selon le résultat et le ressenti.
+    private func commit(_ end: SessionEnd, effort: Effort?) {
+        if let plan = end.plan {
+            let outcome = program.record(setReps: end.programSetReps, effort: plan.isTest ? nil : effort)
+            if case .completed? = outcome { BadgeCenter.recordProgramCompletion() }
+        }
+        refreshReminders()
     }
 
     private func refresh() {
         now = Date()
+        program.checkInactivity()
         BadgeCenter.markExistingAsSeen(sessions)
         refreshReminders()
     }
@@ -298,22 +328,48 @@ struct TodayView: View {
     }
 }
 
-/// Ligne d'une séance dans une liste.
+/// Les séries d'une séance : le nombre de pompes, et « série n » ou « max » dessous.
+struct SetChips: View {
+    let plan: PlannedSession
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(plan.sets.enumerated()), id: \.offset) { index, set in
+                VStack(spacing: 0) {
+                    Text(set.isMax ? "\(set.target)+" : "\(set.target)")
+                        .font(.title3.bold())
+                        .monospacedDigit()
+                    Text(set.isMax ? "max" : "série \(index + 1)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(set.isMax ? Color.softOrangeStrong : Color.softOrange, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(.black)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(set.isMax ? "Dernière série : au moins \(set.target), puis le maximum" : "Série \(index + 1) : \(set.target) pompes")
+            }
+        }
+    }
+}
+
+
 struct SessionRow: View {
     let session: WorkoutSession
 
+    private var kind: String {
+        if let program = session.programLabel { return program == "Test" ? "test du programme" : "programme · \(program.lowercased())" }
+        return session.isManual ? "ajout à la main" : "séance libre"
+    }
+
     var body: some View {
         HStack {
-            Image(systemName: session.isManual ? "hand.point.up.left.fill" : "camera.fill")
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(session.startedAt.formatted(date: .omitted, time: .shortened))
-                if session.duration > 0 {
-                    Text(Duration.seconds(session.duration).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(kind)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             Text("\(session.count)")
@@ -321,78 +377,5 @@ struct SessionRow: View {
                 .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Anneau de progression (déborde en un second tour plus clair au-delà de 100 %).
-struct ProgressRing<Content: View>: View {
-    let progress: Double
-    var lineWidth: CGFloat = 16
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Color.orange.opacity(0.18), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: min(max(progress, 0), 1))
-                .stroke(
-                    AngularGradient(colors: [.orange, .pink, .orange], center: .center),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-            if progress > 1 {
-                Circle()
-                    .trim(from: 0, to: min(progress - 1, 1))
-                    .stroke(Color.yellow.opacity(0.8), style: StrokeStyle(lineWidth: lineWidth * 0.45, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            content()
-        }
-    }
-}
-
-/// Fin de séance : nombre de pompes, progression du jour, série, badges, analyse.
-struct SessionSummaryView: View {
-    let summary: SessionSummary
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                Text(summary.goalJustReached ? "Objectif atteint ! 🎉" : "Bien joué ! 💪")
-                    .font(.title.bold())
-                Text("\(summary.count)")
-                    .font(.system(size: 72, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.orange)
-                Text("pompe\(summary.count > 1 ? "s" : "") pendant cette séance")
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 30) {
-                    VStack {
-                        Text("\(summary.todayTotal) / \(summary.goal)").font(.headline)
-                        Text("aujourd'hui").font(.caption).foregroundStyle(.secondary)
-                    }
-                    VStack {
-                        Text("🔥 \(summary.streak)").font(.headline)
-                        Text("jours de suite").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Button("Fermer") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
-                if !summary.newBadges.isEmpty {
-                    NewBadgesView(badges: summary.newBadges)
-                }
-                if summary.reps.count >= SessionAnalysis.minimumReps {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Analyse de la séance")
-                            .font(.title3.bold())
-                        SessionAnalysisView(reps: summary.reps)
-                    }
-                    .padding()
-                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
-                }
-            }
-            .padding()
-        }
     }
 }

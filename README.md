@@ -4,11 +4,17 @@ Spécifications complètes : [SPECS.md](SPECS.md).
 
 ## État : étapes 0, 1 et 2
 
-- **Étape 2 — programmes et rappels** : onglet *Programme* (objectif en pompes d'affilée, jours d'entraînement,
+- **Étape 2 — programmes et rappels** : *Profil › Programme* (objectif en pompes d'affilée, jours d'entraînement,
   niveau de départ par un test ou par votre maximum, séances guidées de 5 séries avec repos chronométrés et coach
   vocal, ressenti après la séance, adaptation automatique, tests de contrôle). *Réglages › Rappels* : rappels à heure
   précise (jours au choix, sautés si l'objectif est atteint) et rappels de lieu (en arrivant ou en partant d'un lieu
   choisi sur la carte ou par adresse).
+- **Interface simplifiée (décembre 2026)** : 3 onglets (*Aujourd'hui*, *Progrès*, *Profil*). L'Accueil montre
+  l'objectif du jour et LA séance à faire (programme ou libre) avec un seul bouton « Commencer ». Avant la première
+  séance, une seule question : « Où posez-vous l'iPhone ? » (debout ou à plat), plus l'option « Ne compter que les
+  pompes bien faites ». Séance : le chiffre, une phrase d'état, « Série terminée » et un menu « … ». Bilan sur un
+  écran (ressenti, badge, analyse repliée). Premier lancement en 3 étapes (objectif, niveau, rappel). Réglages
+  techniques rangés dans *Profil › Avancé*.
 - **Étape 3 — motivation et analyse** : calibrage automatique du comptage (amplitude apprise et mémorisée par mode,
   avec repli automatique si l'iPhone est placé autrement), Live Activity (écran verrouillé et Dynamic Island :
   compteur, série, compte à rebours du repos), défis (semaine, mois, record) et 33 badges, analyse de fin de séance
