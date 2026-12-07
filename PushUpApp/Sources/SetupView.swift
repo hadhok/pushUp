@@ -61,9 +61,15 @@ struct SetupView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Ne compter que les pompes bien faites")
                             .font(.body.weight(.semibold))
-                        Text("Vérifie la descente, les bras tendus et le gainage. L'iPhone doit vous voir en entier, de profil.")
+                        Text("Vérifie la descente, les bras tendus et le gainage.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        if formCheck {
+                            Label("Posez l'iPhone sur le côté, à 2 m : il doit vous voir de profil, en entier. De face, le gainage ne se mesure pas.", systemImage: "arrow.left.and.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.accentOrange)
+                                .padding(.top, 4)
+                        }
                     }
                 }
                 .tint(Color.accentOrange)

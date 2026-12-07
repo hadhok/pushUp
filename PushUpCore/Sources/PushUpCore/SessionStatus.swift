@@ -5,6 +5,8 @@ public enum SessionStatus: Sendable, Equatable {
     case noPerson
     case multiplePeople
     case notInPosition
+    /// Filmé de face alors que le mode « bien faites » demande un profil.
+    case facingCamera
     case getReady
     case active
     case paused(PauseReason)
@@ -14,6 +16,7 @@ public enum SessionStatus: Sendable, Equatable {
         case .noPerson: "Placez-vous dans le cadre"
         case .multiplePeople: "Une seule personne dans le champ"
         case .notInPosition: "Mettez-vous en position, bras tendus, de profil"
+        case .facingCamera: "Vous êtes de face : posez l'iPhone sur le côté, à 2 m"
         case .getReady: "Tenez la position…"
         case .active: "En cours"
         case .paused(.lostTracking): "Je ne vous vois plus"
@@ -32,6 +35,7 @@ public enum SessionStatus: Sendable, Equatable {
         if output.phase != .waiting { return .active }
         guard let m = output.metrics else { return .noPerson }
         if output.isHorizontal && m.wristBelowShoulder && m.elbowAngle >= output.readyAngle { return .getReady }
+        if !output.isHorizontal && m.facingCamera { return .facingCamera }
         return .notInPosition
     }
 }
@@ -55,8 +59,11 @@ public struct FormCheck: Sendable, Equatable, Identifiable {
         ]
         guard let m else { return checks }
         checks += [
-            FormCheck(id: "horizontal", label: "Corps à l'horizontale", ok: output.isHorizontal, required: true,
-                      detail: "inclinaison \(Int(m.bodyTilt))°"),
+            !output.isHorizontal && m.facingCamera
+                ? FormCheck(id: "horizontal", label: "De profil : l'iPhone sur le côté", ok: false, required: true,
+                            detail: "vous êtes de face")
+                : FormCheck(id: "horizontal", label: "Corps à l'horizontale", ok: output.isHorizontal, required: true,
+                            detail: "inclinaison \(Int(m.bodyTilt))°"),
             FormCheck(id: "hands", label: "Mains au sol, sous les épaules", ok: m.wristBelowShoulder, required: true, detail: nil),
             FormCheck(id: "arms", label: "Bras tendus", ok: m.elbowAngle >= output.readyAngle, required: true,
                       detail: "\(Int(m.elbowAngle))° / \(Int(output.readyAngle))°"),

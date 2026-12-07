@@ -19,10 +19,17 @@ public struct ProfileMetrics: Sendable, Equatable {
     public var wristBelowShoulder: Bool
     /// Hauteur épaule − poignet, divisée par la longueur du bras (≈1 bras tendu, ≈0 en bas).
     public var normalizedShoulderHeight: Double
+    /// Écart entre les deux épaules divisé par la longueur du buste (épaule → hanche), si les deux épaules
+    /// sont visibles. ≈ 0 à 0,4 de profil ; au-delà de 0,6 la personne fait face à la caméra.
+    public var shoulderWidthRatio: Double?
+
+    /// Filmé de face : le buste paraît vertical, l'inclinaison et le gainage ne sont pas mesurables.
+    public var facingCamera: Bool { (shoulderWidthRatio ?? 0) > ProfileAnalyzer.facingRatio }
 
     public init(
         timestamp: TimeInterval, side: BodySide, elbowAngle: Double, alignmentDeviation: Double?,
-        bodyTilt: Double, kneeAngle: Double?, wristBelowShoulder: Bool, normalizedShoulderHeight: Double
+        bodyTilt: Double, kneeAngle: Double?, wristBelowShoulder: Bool, normalizedShoulderHeight: Double,
+        shoulderWidthRatio: Double? = nil
     ) {
         self.timestamp = timestamp
         self.side = side
@@ -32,11 +39,15 @@ public struct ProfileMetrics: Sendable, Equatable {
         self.kneeAngle = kneeAngle
         self.wristBelowShoulder = wristBelowShoulder
         self.normalizedShoulderHeight = normalizedShoulderHeight
+        self.shoulderWidthRatio = shoulderWidthRatio
     }
 }
 
 /// Transforme une `PoseFrame` en `ProfileMetrics` : choix du côté visible, calcul des angles.
 public struct ProfileAnalyzer: Sendable {
+    /// Au-delà de ce rapport largeur d'épaules / buste, la personne est filmée de face.
+    public static let facingRatio = 0.6
+
     public struct Config: Sendable {
         /// Confiance minimale pour utiliser un point (§5.2).
         public var minConfidence: Double = 0.3
@@ -131,6 +142,12 @@ public struct ProfileAnalyzer: Sendable {
             kneeAngle = Geometry.angle(hip, vertex: knee, ankle)
         }
 
+        var widthRatio: Double?
+        let torso = shoulder.distance(to: hip)
+        if let other = frame.point(side.opposite.shoulder, minConfidence: c), torso > 1e-6 {
+            widthRatio = shoulder.distance(to: other) / torso
+        }
+
         let armLength = shoulder.distance(to: elbow) + elbow.distance(to: wrist)
         let shoulderHeight = armLength > 1e-6 ? (shoulder.y - wrist.y) / armLength : 0
 
@@ -142,7 +159,8 @@ public struct ProfileAnalyzer: Sendable {
             bodyTilt: tilt,
             kneeAngle: kneeAngle,
             wristBelowShoulder: wrist.y < shoulder.y,
-            normalizedShoulderHeight: shoulderHeight
+            normalizedShoulderHeight: shoulderHeight,
+            shoulderWidthRatio: widthRatio
         )
     }
 }
