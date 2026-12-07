@@ -103,7 +103,7 @@ struct ProgressScreen: View {
             HStack {
                 StatColumn(value: records.totalPushUps.formatted(), label: "au total")
                 StatColumn(value: "\(bestSet)", label: "record d'affilée")
-                StatColumn(value: "\(streak.best) j", label: "meilleure série")
+                StatColumn(value: "\(streak.best) j", label: "meilleure série", flameStreak: streak.best)
             }
         }
         .padding(.vertical, 6)
@@ -154,12 +154,17 @@ struct ProgressScreen: View {
 private struct StatColumn: View {
     let value: String
     let label: String
+    /// Flamme fixe (un record est un souvenir : pas d'animation).
+    var flameStreak: Int? = nil
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(value)
-                .font(.title3.bold())
-                .monospacedDigit()
+            HStack(spacing: 4) {
+                if let flameStreak { FlameView(streak: flameStreak, height: 16, animated: false) }
+                Text(value)
+                    .font(.title3.bold())
+                    .monospacedDigit()
+            }
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)

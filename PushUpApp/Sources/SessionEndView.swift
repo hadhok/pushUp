@@ -28,6 +28,10 @@ struct SessionEndView: View {
     @State private var effort: Effort = .ok
     @State private var showAnalysis = false
     @State private var closed = false
+    /// Total affiché, qui compte jusqu'au résultat à l'ouverture.
+    @State private var shownCount = 0
+    @State private var flameTrigger = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var asksEffort: Bool { end.plan.map { !$0.isTest } ?? false }
 
@@ -35,18 +39,37 @@ struct SessionEndView: View {
         ScrollView {
             VStack(spacing: 14) {
                 hero
-                statusCard
-                if asksEffort { effortCard }
-                if let badge = end.newBadges.first { badgeCard(badge) }
-                if end.result.reps.count >= SessionAnalysis.minimumReps { analysisCard }
+                statusCard.riseIn(delay: 0.85)
+                if asksEffort { effortCard.riseIn(delay: 1.0) }
+                if let badge = end.newBadges.first { badgeCard(badge).riseIn(delay: 1.15) }
+                if end.result.reps.count >= SessionAnalysis.minimumReps { analysisCard.riseIn(delay: 1.3) }
                 PrimaryButton(title: "Terminé") { close() }
                     .padding(.top, 6)
+                    .riseIn(delay: 1.3)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 24)
         }
         .background(Color(.systemGroupedBackground))
         .onDisappear { close() }
+        .task { await countUp() }
+        .sensoryFeedback(.success, trigger: flameTrigger)
+    }
+
+    /// Le total compte jusqu'au résultat (≈ 0,8 s), puis la flamme sort.
+    private func countUp() async {
+        let target = end.result.count
+        if reduceMotion {
+            shownCount = target
+        } else {
+            while shownCount < target {
+                try? await Task.sleep(for: .milliseconds(30))
+                let step = max(1, Int((Double(target - shownCount) * 0.16).rounded()))
+                withAnimation(.linear(duration: 0.03)) { shownCount = min(target, shownCount + step) }
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        if end.todayTotal >= end.goal { flameTrigger += 1 }
     }
 
     private func close() {
@@ -62,8 +85,9 @@ struct SessionEndView: View {
         VStack(spacing: 2) {
             Text(end.goalJustReached ? "Objectif atteint !" : "Bravo !")
                 .font(.title.weight(.heavy))
-            Text("\(end.result.count)")
+            Text("\(shownCount)")
                 .font(.system(size: 80, weight: .heavy, design: .rounded))
+                .contentTransition(.numericText())
                 .foregroundStyle(Color.accentOrange)
                 .monospacedDigit()
             Text(subtitle)
@@ -86,9 +110,14 @@ struct SessionEndView: View {
 
     private var statusCard: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: end.todayTotal >= end.goal ? "checkmark.circle" : "circle.dashed")
-                .font(.title2)
-                .foregroundStyle(end.todayTotal >= end.goal ? Color.green : Color.accentOrange)
+            if end.todayTotal >= end.goal {
+                FlameView(streak: max(end.streak, 1), height: 32)
+                    .popIn(trigger: flameTrigger)
+            } else {
+                Image(systemName: "circle.dashed")
+                    .font(.title2)
+                    .foregroundStyle(Color.accentOrange)
+            }
             Text(statusText)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -155,6 +184,7 @@ struct SessionEndView: View {
     private func badgeCard(_ badge: Badge) -> some View {
         HStack(spacing: 14) {
             BadgeMedal(badge: badge, size: 52)
+                .popIn(trigger: flameTrigger, delay: 0.3)
             VStack(alignment: .leading, spacing: 2) {
                 Eyebrow(text: end.newBadges.count > 1 ? "\(end.newBadges.count) nouveaux badges" : "Nouveau badge")
                 Text("\(badge.title) · \(badge.detail)")
@@ -167,6 +197,7 @@ struct SessionEndView: View {
             }
         }
         .card(padding: 16, radius: 18)
+        .shineOnce(delay: 1.6)
     }
 
     // MARK: - Analyse

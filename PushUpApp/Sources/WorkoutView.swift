@@ -139,6 +139,7 @@ struct WorkoutView: View {
         if let g = model.guided {
             if g.isFinished {
                 VStack(spacing: 8) {
+                    DrawnCheck(size: 88)
                     Text("Bravo !")
                         .font(.largeTitle.bold())
                     Text(g.setReps.map(String.init).joined(separator: " · "))
@@ -146,6 +147,8 @@ struct WorkoutView: View {
                 }
             } else if let remaining = model.restRemaining {
                 VStack(spacing: 6) {
+                    DrawnCheck(size: 44)
+                        .id(g.setIndex)
                     Text("Repos")
                         .font(.title3.bold())
                         .foregroundStyle(.white.opacity(0.8))
@@ -256,8 +259,10 @@ extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
 
+/// Le chiffre : il rebondit à chaque pompe (avec un petit « tic »), une flamme passe toutes les 10.
 private struct BigNumber: View {
     let value: Int
+    @State private var milestone = 0
 
     var body: some View {
         Text("\(value)")
@@ -268,6 +273,15 @@ private struct BigNumber: View {
             .shadow(radius: 8)
             .minimumScaleFactor(0.5)
             .lineLimit(1)
+            .bump(trigger: value)
+            .overlay(alignment: .topTrailing) {
+                FlameFlick(trigger: milestone)
+                    .offset(x: 20, y: 4)
+            }
+            .onChange(of: value) { old, new in
+                if new > old, new > 0, new.isMultiple(of: 10) { milestone += 1 }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: value) { old, new in new > old }
     }
 }
 

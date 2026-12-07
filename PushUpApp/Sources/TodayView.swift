@@ -25,6 +25,8 @@ struct TodayView: View {
     /// Bilan à afficher une fois l'écran de séance fermé (on ne peut pas présenter pendant la fermeture).
     @State private var pendingEnd: SessionEnd?
     @State private var now = Date()
+    /// Incrémenté quand l'objectif vient d'être atteint : flamme et étincelles, une fois.
+    @State private var celebration = 0
 
     private var calendar: Calendar { .app }
     private var totals: [Date: Int] { PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: calendar) }
@@ -65,6 +67,7 @@ struct TodayView: View {
             if phase == .active { refresh() }
         }
         .onChange(of: todayTotal) { _, _ in refreshReminders() }
+        .sensoryFeedback(.success, trigger: celebration)
     }
 
     // MARK: - En-tête
@@ -78,10 +81,11 @@ struct TodayView: View {
             }
             Spacer()
             HStack(spacing: 6) {
-                Image(systemName: "flame.fill")
-                    .foregroundStyle(streak.current > 0 ? Color.accentOrange : .secondary)
+                FlameView(streak: streak.current, height: 18)
                 Text("\(streak.current) jour\(streak.current > 1 ? "s" : "")")
                     .font(.subheadline.bold())
+                    .contentTransition(.numericText())
+                    .bump(trigger: streak.current, scale: 1.2)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -98,8 +102,12 @@ struct TodayView: View {
         HStack(spacing: 20) {
             ProgressRing(progress: Double(todayTotal) / Double(max(goal, 1)), lineWidth: 14) {
                 VStack(spacing: 0) {
+                    if todayTotal >= goal {
+                        FlameView(streak: max(streak.current, 1), height: 26)
+                            .popIn(trigger: celebration, delay: 0.1)
+                    }
                     Text("\(todayTotal)")
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .font(.system(size: todayTotal >= goal ? 22 : 30, weight: .heavy, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Text("sur \(goal)")
@@ -107,6 +115,7 @@ struct TodayView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .overlay { SparkBurst(trigger: celebration, radius: 72) }
             .frame(width: 112, height: 112)
             .animation(.spring, value: todayTotal)
 
@@ -311,6 +320,7 @@ struct TodayView: View {
                         RoundedRectangle(cornerRadius: 8)
                             .fill(done ? Color.ringOrange : day.total > 0 ? Color.ringOrange.opacity(0.35) : Color(.systemFill))
                             .overlay {
+                                if done { FlameGlyph(color: .white, height: 13) }
                                 if isToday && !done {
                                     RoundedRectangle(cornerRadius: 8)
                                         .strokeBorder(Color.ringOrange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
@@ -362,6 +372,13 @@ struct TodayView: View {
 
     /// À la fermeture du bilan : le programme avance selon le résultat et le ressenti.
     private func commit(_ end: SessionEnd, effort: Effort?) {
+        if end.goalJustReached {
+            // Une fois le bilan fermé : la flamme sort de l'anneau.
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                celebration += 1
+            }
+        }
         if let plan = end.plan {
             let outcome = program.record(setReps: end.programSetReps, effort: plan.isTest ? nil : effort)
             if case .completed? = outcome { BadgeCenter.recordProgramCompletion() }
