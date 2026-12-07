@@ -73,7 +73,7 @@ struct SettingsView: View {
     private var programSummary: String {
         guard let state = program.state else { return "Aucun · en créer un" }
         if state.completed { return "Terminé · objectif \(state.goalReps) atteint" }
-        return "\(state.goalReps) d'affilée · \(WeekdayFormatting.describe(state.trainingWeekdays).lowercased()) · niveau \(state.level)"
+        return "\(state.goalReps) d'affilée · \(WeekdayFormatting.describe(state.trainingWeekdays).lowercased()) · max estimé \(state.estimatedMax)"
     }
 
     private var reminderSummary: String {

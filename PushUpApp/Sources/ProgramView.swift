@@ -42,7 +42,7 @@ struct ProgramView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Choisissez un objectif : 20, 50, 100 pompes d'affilée…", systemImage: "target")
                     Label("Des séances de 5 séries, 3 fois par semaine", systemImage: "calendar")
-                    Label("Le programme s'adapte à vos résultats", systemImage: "arrow.triangle.branch")
+                    Label("Des séries calculées sur votre maximum, qui montent avec vous", systemImage: "arrow.triangle.branch")
                 }
                 PrimaryButton(title: "Créer mon programme") { showSetup = true }
             }
@@ -65,8 +65,8 @@ struct ProgramView: View {
                         }
                         Spacer()
                         VStack(alignment: .trailing) {
-                            Text("Niveau").font(.caption).foregroundStyle(.secondary)
-                            Text("\(state.level) / \(ProgramEngine.levelCount)").font(.title2.bold()).monospacedDigit()
+                            Text("Max estimé").font(.caption).foregroundStyle(.secondary)
+                            Text("\(state.estimatedMax)").font(.title2.bold()).monospacedDigit()
                         }
                     }
                     ProgressView(value: min(1, Double(state.bestSet) / Double(max(state.goalReps, 1)))) {
@@ -91,8 +91,12 @@ struct ProgramView: View {
                 } footer: {
                     Text("La séance se lance depuis l'onglet Aujourd'hui.")
                 }
-                Section("Niveaux") {
-                    LevelMap(current: state.level, day: state.day)
+                Section {
+                    CycleView(day: state.day, estimatedMax: state.estimatedMax)
+                } header: {
+                    Text("Comment ça avance")
+                } footer: {
+                    Text("Les séries sont calculées sur votre maximum estimé. La dernière se fait jusqu'au bout : si vous dépassez votre maximum, les séances suivantes montent aussitôt. Chaque cycle de 3 séances réussi ajoute environ 7 %. « Difficile » : on refait la séance. Un test toutes les 2 semaines recale le tout.")
                 }
             }
 
@@ -106,27 +110,33 @@ struct ProgramView: View {
     }
 }
 
-/// Carte des 10 niveaux, avec le niveau et le jour en cours.
-struct LevelMap: View {
-    let current: Int
+/// Cycle de 3 séances d'intensité croissante, avec le jour en cours.
+struct CycleView: View {
     let day: Int
+    let estimatedMax: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach(1...ProgramEngine.levelCount, id: \.self) { level in
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(level < current ? Color.ringOrange : level == current ? Color.ringOrange.opacity(0.55) : Color.secondary.opacity(0.2))
-                        .frame(height: 26)
-                        .overlay(Text("\(level)").font(.caption2.bold()).foregroundStyle(level <= current ? .white : .secondary))
+        HStack(spacing: 8) {
+            ForEach(1...3, id: \.self) { d in
+                let plan = ProgramEngine.session(max: estimatedMax, day: d)
+                VStack(spacing: 4) {
+                    Text("Jour \(d)")
+                        .font(.caption.bold())
+                        .foregroundStyle(d == day ? Color.accentOrange : .secondary)
+                    Text("\(plan.totalTarget)")
+                        .font(.title3.bold())
+                        .monospacedDigit()
+                    Text("pompes")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(d == day ? Color.softOrange : Color.clear, in: RoundedRectangle(cornerRadius: 10))
             }
-            let plan = ProgramEngine.session(level: current, day: day)
-            Text("Série max du niveau \(current) : de \(ProgramEngine.session(level: current, day: 1).sets.last?.target ?? 0) à \(ProgramEngine.session(level: current, day: 3).sets.last?.target ?? 0) pompes · jour \(plan.day) / 3")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -181,7 +191,7 @@ struct ProgramSetupView: View {
                         Text("Niveau de départ")
                     } footer: {
                         Text(knowsMax
-                             ? "Niveau de départ : \(ProgramEngine.startingLevel(forMax: currentMax)) / 10."
+                             ? "Premières séries calculées sur \(currentMax) pompes."
                              : "La première séance sera un test : une série, le plus de pompes possible.")
                     }
                 }

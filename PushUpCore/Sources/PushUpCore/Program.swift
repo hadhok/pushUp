@@ -44,12 +44,17 @@ public enum Effort: String, Sendable, Codable, CaseIterable {
 }
 
 /// État du programme de l'utilisateur (un seul programme actif).
+///
+/// Les séances sont calculées à partir du **maximum estimé** (pompes d'affilée), mis à jour
+/// après chaque séance grâce à la dernière série, faite jusqu'à l'échec.
 public struct ProgramState: Sendable, Equatable, Codable {
     /// Objectif : nombre de pompes d'affilée.
     public var goalReps: Int
     /// Jours d'entraînement (Calendar.weekday : 1 = dimanche … 7 = samedi).
     public var trainingWeekdays: [Int]
+    /// Palier 1…10 déduit du maximum estimé (affichage, badges).
     public var level: Int
+    /// Jour du cycle de 3 séances (intensité croissante).
     public var day: Int
     public var consecutiveFailures: Int
     public var sessionsSinceTest: Int
@@ -60,6 +65,12 @@ public struct ProgramState: Sendable, Equatable, Codable {
     public var lastTestMax: Int?
     /// Meilleure série réalisée dans le programme.
     public var bestSet: Int
+    /// Maximum d'affilée estimé : base de calcul de toutes les séries.
+    public var estimatedMax: Int
+    /// Séances « Difficile » d'affilée.
+    public var consecutiveHard: Int
+    /// Repos ajouté après plusieurs séances difficiles (secondes).
+    public var restBonus: Int
 
     public init(goalReps: Int, trainingWeekdays: [Int], level: Int, startedAt: Date, lastTestMax: Int?) {
         self.goalReps = goalReps
@@ -74,17 +85,48 @@ public struct ProgramState: Sendable, Equatable, Codable {
         self.lastSessionAt = nil
         self.lastTestMax = lastTestMax
         self.bestSet = lastTestMax ?? 0
+        self.estimatedMax = max(1, lastTestMax ?? ProgramEngine.typicalMax(level: level))
+        self.consecutiveHard = 0
+        self.restBonus = 0
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case goalReps, trainingWeekdays, level, day, consecutiveFailures, sessionsSinceTest, nextIsTest, completed
+        case startedAt, lastSessionAt, lastTestMax, bestSet, estimatedMax, consecutiveHard, restBonus
+    }
+
+    /// Lit aussi les programmes enregistrés avant le calcul par maximum estimé.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        goalReps = try c.decode(Int.self, forKey: .goalReps)
+        trainingWeekdays = try c.decode([Int].self, forKey: .trainingWeekdays)
+        level = try c.decode(Int.self, forKey: .level)
+        day = try c.decode(Int.self, forKey: .day)
+        consecutiveFailures = try c.decode(Int.self, forKey: .consecutiveFailures)
+        sessionsSinceTest = try c.decode(Int.self, forKey: .sessionsSinceTest)
+        nextIsTest = try c.decode(Bool.self, forKey: .nextIsTest)
+        completed = try c.decode(Bool.self, forKey: .completed)
+        startedAt = try c.decode(Date.self, forKey: .startedAt)
+        lastSessionAt = try c.decodeIfPresent(Date.self, forKey: .lastSessionAt)
+        lastTestMax = try c.decodeIfPresent(Int.self, forKey: .lastTestMax)
+        bestSet = try c.decode(Int.self, forKey: .bestSet)
+        estimatedMax = try c.decodeIfPresent(Int.self, forKey: .estimatedMax)
+            ?? max(ProgramEngine.typicalMax(level: level), lastTestMax ?? 0)
+        consecutiveHard = try c.decodeIfPresent(Int.self, forKey: .consecutiveHard) ?? 0
+        restBonus = try c.decodeIfPresent(Int.self, forKey: .restBonus) ?? 0
     }
 }
 
 public enum ProgramOutcome: Sendable, Equatable {
     /// Séance réussie ; `skippedDay` si un jour a été sauté (séance facile et largement réussie).
     case advanced(skippedDay: Bool)
+    /// Séance réussie mais difficile : on la refait pour consolider.
+    case consolidate
     /// Séance à refaire.
     case repeatSession
-    /// Deux échecs de suite : retour à la séance précédente.
+    /// Retour en arrière (deux échecs nets, ou échec ressenti comme difficile).
     case steppedBack
-    /// Test terminé : nouveau niveau.
+    /// Test terminé : nouveau maximum.
     case tested(max: Int, level: Int)
     /// Objectif atteint.
     case completed(max: Int)
@@ -93,53 +135,76 @@ public enum ProgramOutcome: Sendable, Equatable {
         switch self {
         case .advanced(true): "Séance réussie haut la main : vous sautez une étape !"
         case .advanced(false): "Séance réussie : on passe à la suite."
+        case .consolidate: "Séance réussie mais difficile : on la refait pour consolider."
         case .repeatSession: "Séance presque réussie : on la refait la prochaine fois."
-        case .steppedBack: "Deux séances difficiles : on revient une étape en arrière pour mieux repartir."
-        case .tested(let max, let level): "Test : \(max) pompes d'affilée. Programme réglé au niveau \(level)."
+        case .steppedBack: "Séance trop dure : on allège un peu pour mieux repartir."
+        case .tested(let max, _): "Test : \(max) pompes d'affilée. Séances recalculées sur ce maximum."
         case .completed(let max): "Objectif atteint : \(max) pompes d'affilée ! 🎉"
         }
     }
 }
 
+/// Programme calculé sur le maximum estimé.
+///
+/// Principes (voir README, « Programme ») :
+/// - 4 séries sous le maximum puis 1 série jusqu'à l'échec (meilleur gain d'endurance) ;
+/// - cycle de 3 séances d'intensité croissante, puis maximum estimé +7 % (≈ +7 % de volume par semaine) ;
+/// - la série jusqu'à l'échec, mesurée, relève le maximum estimé dès qu'elle le dépasse ;
+/// - le ressenti module la progression mais les pompes mesurées priment.
 public enum ProgramEngine {
     public static let levelCount = 10
     /// Test de contrôle toutes les N séances (≈ 2 semaines à 3 séances par semaine).
     public static let sessionsBetweenTests = 6
     /// Sans séance depuis plus longtemps, un test est proposé à la reprise.
     public static let retestAfterDays = 14
+    /// Hausse du maximum estimé à la fin d'un cycle de 3 séances réussi.
+    public static let cycleGrowth = 0.07
+    /// Baisse du maximum estimé quand on recule depuis le jour 1.
+    public static let stepBackFactor = 0.93
+    /// Série jusqu'à l'échec nettement au-dessus du minimum : progrès clair.
+    public static let clearProgressRatio = 1.2
 
-    /// Séances par niveau : 3 jours de 5 séries (la dernière est la série « max », valeur = minimum).
-    static let levels: [(days: [[Int]], rest: Int)] = [
-        ([[2, 3, 2, 2, 3], [3, 4, 2, 3, 4], [4, 5, 4, 4, 5]], 60),
-        ([[5, 6, 4, 4, 6], [6, 7, 6, 6, 7], [7, 8, 7, 7, 8]], 60),
-        ([[9, 11, 8, 8, 10], [10, 12, 9, 9, 12], [12, 13, 10, 10, 14]], 60),
-        ([[14, 16, 12, 12, 16], [16, 18, 14, 14, 18], [18, 20, 16, 16, 20]], 75),
-        ([[20, 22, 18, 18, 22], [22, 25, 20, 20, 25], [25, 28, 22, 22, 28]], 75),
-        ([[28, 30, 25, 25, 30], [30, 34, 28, 28, 34], [34, 38, 30, 30, 38]], 90),
-        ([[36, 40, 34, 34, 40], [40, 45, 36, 36, 45], [45, 50, 40, 40, 50]], 90),
-        ([[48, 52, 44, 44, 55], [52, 58, 48, 48, 60], [56, 62, 52, 52, 65]], 105),
-        ([[60, 66, 55, 55, 70], [65, 72, 60, 60, 78], [70, 78, 65, 65, 85]], 120),
-        ([[75, 80, 70, 70, 90], [80, 85, 75, 75, 95], [85, 90, 80, 80, 100]], 120),
+    /// Pourcentage du maximum estimé pour chaque série, par jour du cycle. Dernière : minimum de la série max.
+    public static let dayPercents: [[Double]] = [
+        [0.50, 0.60, 0.45, 0.45, 0.70],
+        [0.55, 0.65, 0.50, 0.50, 0.80],
+        [0.60, 0.70, 0.55, 0.55, 0.90],
     ]
 
-    /// Niveau de départ selon le résultat du test (§6.2).
+    /// Palier 1…10 selon le maximum d'affilée.
     public static func startingLevel(forMax max: Int) -> Int {
         let thresholds = [5, 10, 20, 25, 30, 40, 50, 60, 75]
         return 1 + thresholds.filter { max > $0 }.count
     }
 
-    public static func session(level: Int, day: Int) -> PlannedSession {
-        let l = min(max(level, 1), levelCount)
+    /// Maximum représentatif d'un palier (reprise d'un ancien programme).
+    public static func typicalMax(level: Int) -> Int {
+        let typical = [4, 8, 15, 23, 28, 35, 45, 55, 68, 85]
+        return typical[min(max(level, 1), levelCount) - 1]
+    }
+
+    /// Repos entre les séries : 1 min jusqu'à 20 pompes, +15 s par tranche de 15, 2 min au plus.
+    public static func restSeconds(forMax m: Int) -> Int {
+        guard m > 20 else { return 60 }
+        return min(120, 60 + 15 * Int((Double(m - 20) / 15).rounded(.up)))
+    }
+
+    public static func session(max m: Int, day: Int, restBonus: Int = 0) -> PlannedSession {
+        let m = max(m, 1)
         let d = min(max(day, 1), 3)
-        let entry = levels[l - 1]
-        let reps = entry.days[d - 1]
-        let sets = reps.enumerated().map { SetPlan(target: $0.element, isMax: $0.offset == reps.count - 1) }
-        return PlannedSession(isTest: false, level: l, day: d, sets: sets, restSeconds: entry.rest)
+        let percents = dayPercents[d - 1]
+        let sets = percents.enumerated().map { i, p in
+            SetPlan(target: max(1, Int((Double(m) * p).rounded())), isMax: i == percents.count - 1)
+        }
+        return PlannedSession(isTest: false, level: startingLevel(forMax: m), day: d, sets: sets,
+                              restSeconds: restSeconds(forMax: m) + restBonus)
     }
 
     /// Prochaine séance du programme.
     public static func plannedSession(_ state: ProgramState) -> PlannedSession {
-        state.nextIsTest ? .test(level: state.level) : session(level: state.level, day: state.day)
+        state.nextIsTest
+            ? .test(level: state.level)
+            : session(max: state.estimatedMax, day: state.day, restBonus: state.restBonus)
     }
 
     /// Démarre un programme. Renvoie un programme déjà terminé si le test atteint l'objectif.
@@ -160,7 +225,7 @@ public enum ProgramEngine {
         return s
     }
 
-    /// Applique le résultat d'une séance (§6.4) : progression, répétition, retour en arrière, test.
+    /// Applique le résultat d'une séance : maximum estimé, progression, répétition, retour en arrière, test.
     public static func apply(setReps: [Int], effort: Effort?, to state: ProgramState, at date: Date) -> (ProgramState, ProgramOutcome) {
         var s = state
         let plan = plannedSession(state)
@@ -173,11 +238,14 @@ public enum ProgramEngine {
             s.nextIsTest = false
             s.sessionsSinceTest = 0
             s.consecutiveFailures = 0
+            s.consecutiveHard = 0
+            s.restBonus = 0
             if best >= s.goalReps {
                 s.completed = true
                 return (s, .completed(max: best))
             }
-            s.level = startingLevel(forMax: best)
+            s.estimatedMax = max(1, best)
+            s.level = startingLevel(forMax: s.estimatedMax)
             s.day = 1
             return (s, .tested(max: best, level: s.level))
         }
@@ -191,45 +259,57 @@ public enum ProgramEngine {
         let reps = plan.sets.indices.map { $0 < setReps.count ? setReps[$0] : 0 }
         let allMet = zip(reps, plan.sets).allSatisfy { $0 >= $1.target }
         let bigMiss = zip(reps, plan.sets).contains { Double($0) < 0.8 * Double($1.target) }
+        let lastSet = reps.last ?? 0
+        let clearProgress = Double(lastSet) >= clearProgressRatio * Double(plan.sets.last?.target ?? 0)
         s.sessionsSinceTest += 1
 
         let outcome: ProgramOutcome
         if allMet {
             s.consecutiveFailures = 0
-            let maxTarget = plan.sets.last?.target ?? 0
-            let skip = effort == .easy && Double(reps.last ?? 0) >= 1.2 * Double(maxTarget)
-            advance(&s, by: skip ? 2 : 1)
-            outcome = .advanced(skippedDay: skip)
-        } else if bigMiss {
-            s.consecutiveFailures += 1
-            if s.consecutiveFailures >= 2 {
+            if effort == .hard && !clearProgress {
+                // Réussi mais dur : on consolide ; deux fois de suite, un peu plus de repos.
+                s.consecutiveHard += 1
+                if s.consecutiveHard >= 2 { s.restBonus = min(s.restBonus + 15, 30) }
+                outcome = .consolidate
+            } else {
+                s.consecutiveHard = 0
+                s.restBonus = 0
+                let skip = effort == .easy && clearProgress
+                advance(&s, by: skip ? 2 : 1)
+                outcome = .advanced(skippedDay: skip)
+            }
+        } else {
+            s.consecutiveHard = effort == .hard ? s.consecutiveHard + 1 : 0
+            if bigMiss { s.consecutiveFailures += 1 }
+            if (bigMiss && s.consecutiveFailures >= 2) || effort == .hard {
                 stepBack(&s)
                 s.consecutiveFailures = 0
                 outcome = .steppedBack
             } else {
                 outcome = .repeatSession
             }
-        } else {
-            outcome = .repeatSession
         }
+
+        // La série jusqu'à l'échec, mesurée, relève le maximum estimé (les chiffres priment sur le ressenti).
+        s.estimatedMax = max(s.estimatedMax, lastSet)
+        s.level = startingLevel(forMax: s.estimatedMax)
 
         if s.sessionsSinceTest >= sessionsBetweenTests { s.nextIsTest = true }
         // Prêt pour le test final : la prochaine série « max » viserait déjà l'objectif.
-        if !s.nextIsTest, (session(level: s.level, day: s.day).sets.last?.target ?? 0) >= s.goalReps {
+        if !s.nextIsTest, (plannedSession(s).sets.last?.target ?? 0) >= s.goalReps || s.estimatedMax >= s.goalReps {
             s.nextIsTest = true
         }
         return (s, outcome)
     }
 
+    /// Jour suivant du cycle ; après le jour 3, nouveau cycle avec un maximum estimé plus haut.
     private static func advance(_ s: inout ProgramState, by steps: Int) {
         for _ in 0..<steps {
             if s.day < 3 {
                 s.day += 1
-            } else if s.level < levelCount {
-                s.level += 1
-                s.day = 1
             } else {
-                s.nextIsTest = true // fin du dernier niveau : test final
+                s.day = 1
+                s.estimatedMax = max(s.estimatedMax + 1, Int((Double(s.estimatedMax) * (1 + cycleGrowth)).rounded()))
             }
         }
     }
@@ -237,9 +317,8 @@ public enum ProgramEngine {
     private static func stepBack(_ s: inout ProgramState) {
         if s.day > 1 {
             s.day -= 1
-        } else if s.level > 1 {
-            s.level -= 1
-            s.day = 3
+        } else {
+            s.estimatedMax = max(1, Int((Double(s.estimatedMax) * stepBackFactor).rounded()))
         }
     }
 

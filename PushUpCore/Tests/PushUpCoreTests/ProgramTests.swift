@@ -4,9 +4,8 @@ import XCTest
 final class ProgramEngineTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func state(level: Int = 3, day: Int = 1, goal: Int = 100) -> ProgramState {
-        var s = ProgramEngine.start(goalReps: goal, trainingWeekdays: [2, 4, 6], testMax: 15, at: date)
-        s.level = level
+    private func state(max: Int = 20, day: Int = 1, goal: Int = 100) -> ProgramState {
+        var s = ProgramEngine.start(goalReps: goal, trainingWeekdays: [2, 4, 6], testMax: max, at: date)
         s.day = day
         return s
     }
@@ -26,52 +25,113 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertEqual(ProgramEngine.startingLevel(forMax: 76), 10)
     }
 
-    func testSessionShape() {
-        let plan = ProgramEngine.session(level: 4, day: 2)
-        XCTAssertEqual(plan.sets.map(\.target), [16, 18, 14, 14, 18])
-        XCTAssertEqual(plan.sets.map(\.isMax), [false, false, false, false, true])
-        XCTAssertEqual(plan.restSeconds, 75)
+    func testSessionsFollowEstimatedMax() {
+        XCTAssertEqual(ProgramEngine.session(max: 30, day: 1).sets.map(\.target), [15, 18, 14, 14, 21])
+        XCTAssertEqual(ProgramEngine.session(max: 30, day: 2).sets.map(\.target), [17, 20, 15, 15, 24])
+        XCTAssertEqual(ProgramEngine.session(max: 30, day: 3).sets.map(\.target), [18, 21, 17, 17, 27])
+        XCTAssertEqual(ProgramEngine.session(max: 30, day: 1).sets.map(\.isMax), [false, false, false, false, true])
+        XCTAssertEqual(ProgramEngine.session(max: 1, day: 1).sets.map(\.target), [1, 1, 1, 1, 1])
     }
 
-    func testSuccessAdvancesDayThenLevel() {
-        var s = state(level: 3, day: 1)
+    func testRestGrowsWithMax() {
+        XCTAssertEqual(ProgramEngine.restSeconds(forMax: 15), 60)
+        XCTAssertEqual(ProgramEngine.restSeconds(forMax: 30), 75)
+        XCTAssertEqual(ProgramEngine.restSeconds(forMax: 50), 90)
+        XCTAssertEqual(ProgramEngine.restSeconds(forMax: 200), 120)
+    }
+
+    func testCycleRaisesMaxBySevenPercent() {
+        var s = state(max: 30, day: 1)
         (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
-        XCTAssertEqual([s.level, s.day], [3, 2])
+        XCTAssertEqual([s.estimatedMax, s.day], [30, 2])
         (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
         (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
-        XCTAssertEqual([s.level, s.day], [4, 1])
+        XCTAssertEqual([s.estimatedMax, s.day], [32, 1])
+        // Volume d'un cycle à l'autre : +5 à 10 %.
+        let before = (1...3).map { ProgramEngine.session(max: 30, day: $0).totalTarget }.reduce(0, +)
+        let after = (1...3).map { ProgramEngine.session(max: 32, day: $0).totalTarget }.reduce(0, +)
+        XCTAssertGreaterThanOrEqual(Double(after) / Double(before), 1.05)
+        XCTAssertLessThanOrEqual(Double(after) / Double(before), 1.10)
+    }
+
+    func testSmallMaxStillGrows() {
+        var s = state(max: 4, day: 3)
+        (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
+        XCTAssertEqual(s.estimatedMax, 5)
+    }
+
+    func testLastSetRaisesEstimatedMax() {
+        let s = state(max: 20, day: 1)
+        var reps = perfect(s)
+        reps[4] = 26
+        let (next, _) = ProgramEngine.apply(setReps: reps, effort: .ok, to: s, at: date)
+        XCTAssertEqual(next.estimatedMax, 26)
+        XCTAssertEqual(next.level, ProgramEngine.startingLevel(forMax: 26))
     }
 
     func testEasyAndLargeMaxSkipsADay() {
-        let s = state(level: 3, day: 1)
+        let s = state(max: 20, day: 1)
         let (next, outcome) = ProgramEngine.apply(setReps: perfect(s, bonus: 5), effort: .easy, to: s, at: date)
         XCTAssertEqual(outcome, .advanced(skippedDay: true))
-        XCTAssertEqual([next.level, next.day], [3, 3])
+        XCTAssertEqual(next.day, 3)
+    }
+
+    func testHardSuccessConsolidatesThenAddsRest() {
+        var s = state(max: 20, day: 2)
+        var outcome: ProgramOutcome
+        (s, outcome) = ProgramEngine.apply(setReps: perfect(s), effort: .hard, to: s, at: date)
+        XCTAssertEqual(outcome, .consolidate)
+        XCTAssertEqual(s.day, 2)
+        XCTAssertEqual(s.restBonus, 0)
+        (s, outcome) = ProgramEngine.apply(setReps: perfect(s), effort: .hard, to: s, at: date)
+        XCTAssertEqual(outcome, .consolidate)
+        XCTAssertEqual(s.restBonus, 15)
+        XCTAssertEqual(ProgramEngine.plannedSession(s).restSeconds, 75)
+        (s, outcome) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
+        XCTAssertEqual(outcome, .advanced(skippedDay: false))
+        XCTAssertEqual([s.day, s.restBonus], [3, 0])
+    }
+
+    func testNumbersBeatHardRating() {
+        let s = state(max: 20, day: 1)
+        let (next, outcome) = ProgramEngine.apply(setReps: perfect(s, bonus: 6), effort: .hard, to: s, at: date)
+        XCTAssertEqual(outcome, .advanced(skippedDay: false))
+        XCTAssertEqual(next.estimatedMax, 20)
+        XCTAssertEqual(next.day, 2)
     }
 
     func testNearMissRepeats() {
-        let s = state(level: 3, day: 2)
+        let s = state(max: 20, day: 2)
         var reps = perfect(s)
-        reps[1] -= 1 // 11 au lieu de 12 : moins de 20 % d'écart
-        let (next, outcome) = ProgramEngine.apply(setReps: reps, effort: .hard, to: s, at: date)
+        reps[1] -= 1
+        let (next, outcome) = ProgramEngine.apply(setReps: reps, effort: .ok, to: s, at: date)
         XCTAssertEqual(outcome, .repeatSession)
-        XCTAssertEqual([next.level, next.day], [3, 2])
+        XCTAssertEqual(next.day, 2)
         XCTAssertEqual(next.consecutiveFailures, 0)
     }
 
+    func testHardMissStepsBackAtOnce() {
+        let s = state(max: 20, day: 2)
+        var reps = perfect(s)
+        reps[1] -= 1
+        let (next, outcome) = ProgramEngine.apply(setReps: reps, effort: .hard, to: s, at: date)
+        XCTAssertEqual(outcome, .steppedBack)
+        XCTAssertEqual(next.day, 1)
+    }
+
     func testTwoBigFailuresStepBack() {
-        var s = state(level: 4, day: 1)
+        var s = state(max: 30, day: 1)
         var outcome: ProgramOutcome
-        (s, outcome) = ProgramEngine.apply(setReps: [5, 5, 5, 5, 5], effort: .hard, to: s, at: date)
+        (s, outcome) = ProgramEngine.apply(setReps: [5, 5, 5, 5, 5], effort: .ok, to: s, at: date)
         XCTAssertEqual(outcome, .repeatSession)
         XCTAssertEqual(s.consecutiveFailures, 1)
-        (s, outcome) = ProgramEngine.apply(setReps: [5, 5, 5, 5, 5], effort: .hard, to: s, at: date)
+        (s, outcome) = ProgramEngine.apply(setReps: [5, 5, 5, 5, 5], effort: .ok, to: s, at: date)
         XCTAssertEqual(outcome, .steppedBack)
-        XCTAssertEqual([s.level, s.day], [3, 3])
+        XCTAssertEqual([s.estimatedMax, s.day], [28, 1])
     }
 
     func testControlTestEverySixSessions() {
-        var s = state(level: 2, day: 1)
+        var s = state(max: 8, day: 1)
         for _ in 0..<6 {
             XCTAssertFalse(s.nextIsTest)
             (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
@@ -80,19 +140,23 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertTrue(ProgramEngine.plannedSession(s).isTest)
         let (after, outcome) = ProgramEngine.apply(setReps: [22], effort: nil, to: s, at: date)
         XCTAssertEqual(outcome, .tested(max: 22, level: 4))
-        XCTAssertEqual([after.level, after.day], [4, 1])
+        XCTAssertEqual([after.estimatedMax, after.day], [22, 1])
         XCTAssertFalse(after.nextIsTest)
     }
 
     func testFinalTestWhenNextMaxReachesGoal() {
-        // Objectif 20 : la série max de niveau 4 J3 vise 20.
-        var s = state(level: 4, day: 2, goal: 20)
+        // Objectif 20, max 21 au jour 2 : la série max du jour 3 vise 19, le max estimé dépasse déjà l'objectif.
+        var s = state(max: 19, day: 2, goal: 20)
+        var reps = perfect(s)
+        reps[4] = 19
+        (s, _) = ProgramEngine.apply(setReps: reps, effort: .ok, to: s, at: date)
+        XCTAssertFalse(s.nextIsTest)
         (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
-        XCTAssertTrue(s.nextIsTest)
+        XCTAssertTrue(s.nextIsTest) // cycle suivant : max estimé 20 = objectif
     }
 
     func testReachingGoalCompletesProgram() {
-        var s = state(level: 4, day: 2, goal: 20)
+        var s = state(max: 18, day: 2, goal: 20)
         s.nextIsTest = true
         let (done, outcome) = ProgramEngine.apply(setReps: [24], effort: nil, to: s, at: date)
         XCTAssertEqual(outcome, .completed(max: 24))
@@ -101,6 +165,18 @@ final class ProgramEngineTests: XCTestCase {
 
     func testStartAlreadyAtGoal() {
         XCTAssertTrue(ProgramEngine.start(goalReps: 20, trainingWeekdays: [], testMax: 25, at: date).completed)
+    }
+
+    func testDecodesProgramSavedBeforeEstimatedMax() throws {
+        let json = """
+        {"goalReps":50,"trainingWeekdays":[2,4,6],"level":4,"day":2,"consecutiveFailures":0,"sessionsSinceTest":1,
+         "nextIsTest":false,"completed":false,"startedAt":0,"bestSet":21,"lastTestMax":21}
+        """
+        let s = try JSONDecoder().decode(ProgramState.self, from: Data(json.utf8))
+        XCTAssertEqual(s.estimatedMax, 23)
+        XCTAssertEqual(s.restBonus, 0)
+        let again = try JSONDecoder().decode(ProgramState.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(again, s)
     }
 
     func testInactivityTriggersTest() {

@@ -9,6 +9,12 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   vocal, ressenti après la séance, adaptation automatique, tests de contrôle). *Réglages › Rappels* : rappels à heure
   précise (jours au choix, sautés si l'objectif est atteint) et rappels de lieu (en arrivant ou en partant d'un lieu
   choisi sur la carte ou par adresse).
+- **Programme calculé sur votre maximum** : chaque séance = 4 séries sous le maximum (45–70 %) puis une série
+  jusqu'au bout (70–90 % minimum), sur un cycle de 3 séances d'intensité croissante. La série jusqu'au bout relève
+  le maximum estimé dès qu'elle le dépasse ; un cycle réussi l'augmente de 7 % (≈ +7 % de volume par semaine).
+  Ressenti : *Facile* + série max ≥ 120 % → on saute une séance ; *Difficile* → on refait la séance (2 fois de suite :
+  +15 s de repos) ou, en cas d'échec, on recule tout de suite ; les pompes mesurées priment sur le ressenti.
+  Repos : 1 min jusqu'à 20 pompes, +15 s par tranche de 15 (2 min max). Test de contrôle toutes les 6 séances.
 - **Interface simplifiée (décembre 2026)** : 3 onglets (*Aujourd'hui*, *Progrès*, *Profil*). L'Accueil montre
   l'objectif du jour et LA séance à faire (programme ou libre) avec un seul bouton « Commencer ». Avant la première
   séance, une seule question : « Où posez-vous l'iPhone ? » (debout ou à plat), plus l'option « Ne compter que les
@@ -50,7 +56,7 @@ PushUpCore/          Package Swift indépendant de l'interface
     RepCounter.swift         comptage avec contrôle de la forme (§5.5–5.6), mode Technique
     PushUpPipeline.swift     pipeline avec contrôle de la forme, mode Technique
     FloorPushUpPipeline.swift mode Au sol (taille du visage)
-    Program.swift            moteur de programme (niveaux, adaptation, tests)
+    Program.swift            moteur de programme (maximum estimé, cycle, adaptation, tests)
     GuidedSessionTracker.swift séries et repos d'une séance guidée
     ReminderPlanner.swift    dates des rappels à heure fixe
     SessionAnalysis.swift    analyse de fin de séance
