@@ -126,8 +126,7 @@ final class WorkoutModel {
 
     private var activityTitle: String {
         guard let plan = guided?.plan else { return "Séance libre" }
-        if plan.isMini { return "Mini-série" }
-        return plan.isTest ? "Test du maximum" : "Niveau \(plan.level) · Jour \(plan.day)"
+        return plan.shortLabel
     }
 
     private var activityState: WorkoutActivityAttributes.ContentState {

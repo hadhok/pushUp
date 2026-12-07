@@ -79,7 +79,7 @@ final class WorkoutSession {
     var programLabel: String? {
         if isTest { return "Test" }
         guard let level = programLevel, let day = programDay else { return nil }
-        return "Niveau \(level) · J\(day)"
+        return day == 0 ? "Séance légère" : "Niveau \(level) · J\(day)"
     }
 
     enum Source: String {

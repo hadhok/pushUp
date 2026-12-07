@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PushUpCore
 
 /// Couleurs et composants communs de l'interface (maquette de décembre 2026).
 extension Color {
@@ -480,4 +481,42 @@ extension View {
     func bump(trigger: Int, scale: CGFloat = 1.08) -> some View { modifier(Bump(trigger: trigger, scale: scale)) }
     func riseIn(delay: Double) -> some View { modifier(RiseIn(delay: delay)) }
     func shineOnce(delay: Double, radius: CGFloat = 18) -> some View { modifier(ShineOnce(delay: delay, radius: radius)) }
+}
+
+
+// MARK: - Programme : libellés et conseil d'équilibre
+
+extension PlannedSession {
+    /// Libellé court d'une séance du programme.
+    var shortLabel: String {
+        if isMini { return "Mini-série" }
+        if isTest { return "Test du maximum" }
+        if isTaper { return "Séance légère" }
+        return "Niveau \(level) · Jour \(day)"
+    }
+
+    /// Séries sous forme « 15 · 18 · 14 · 14 · 21+ ».
+    var setsText: String {
+        sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: " · ")
+    }
+}
+
+/// Rappel : équilibrer les pompes par un exercice de tirage, pour la santé des épaules.
+struct PullBalanceTip: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "arrow.left.and.right.circle")
+                .font(.title2)
+                .foregroundStyle(Color.accentOrange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Équilibrez avec du tirage")
+                    .font(.subheadline.weight(.semibold))
+                Text("Les pompes poussent : pour garder les épaules en place, ajoutez à chaque séance 3 séries de tirage, par exemple un rowing inversé sous une table solide ou un tirage avec élastique.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
 }

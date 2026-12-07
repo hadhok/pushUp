@@ -33,7 +33,9 @@ struct SessionEndView: View {
     @State private var flameTrigger = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var asksEffort: Bool { end.plan.map { !$0.isTest } ?? false }
+    private var asksEffort: Bool { end.plan.map { !$0.isTest && !$0.isTaper } ?? false }
+    /// Séance du programme (hors mini-série) : on rappelle d'équilibrer avec du tirage.
+    private var showsPullTip: Bool { end.plan.map { !$0.isMini } ?? false }
 
     var body: some View {
         ScrollView {
@@ -41,6 +43,7 @@ struct SessionEndView: View {
                 hero
                 statusCard.riseIn(delay: 0.85)
                 if asksEffort { effortCard.riseIn(delay: 1.0) }
+                if showsPullTip { PullBalanceTip().card(padding: 16, radius: 18).riseIn(delay: 1.1) }
                 if let badge = end.newBadges.first { badgeCard(badge).riseIn(delay: 1.15) }
                 if end.result.reps.count >= SessionAnalysis.minimumReps { analysisCard.riseIn(delay: 1.3) }
                 PrimaryButton(title: "Terminé") { close() }
@@ -143,8 +146,10 @@ struct SessionEndView: View {
         let (next, outcome) = ProgramEngine.apply(setReps: end.programSetReps, effort: asksEffort ? effort : nil, to: state, at: Date())
         if case .completed = outcome { return outcome.message }
         let plan = ProgramEngine.plannedSession(next)
-        let following = plan.isTest ? "un test du maximum" : "niveau \(plan.level), jour \(plan.day)"
-        return "\(outcome.message) Prochaine séance : \(following)."
+        let following = next.afterTaper ? "le test final" : plan.isTest ? "un test du maximum"
+            : plan.isTaper ? "une séance légère avant le test final" : "niveau \(plan.level), jour \(plan.day)"
+        let day = ProgramEngine.nextSessionDay(next, now: Date(), calendar: .app).formatted(.dateTime.weekday(.wide))
+        return "\(outcome.message) Prochaine séance : \(following), \(day)."
     }
 
     // MARK: - Ressenti

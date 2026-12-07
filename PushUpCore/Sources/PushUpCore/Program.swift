@@ -24,10 +24,20 @@ public struct PlannedSession: Sendable, Equatable {
     public var restSeconds: Int
     /// Mini-série d'un jour de repos : une série facile, hors programme.
     public var isMini: Bool = false
+    /// Séance légère d'affûtage avant le test final : volume réduit, sans série jusqu'à l'échec.
+    public var isTaper: Bool = false
 
     /// Mini-série facile d'un jour de repos (« grease the groove ») : s'arrête à l'objectif.
     public static func mini(target: Int) -> PlannedSession {
         PlannedSession(isTest: false, level: 0, day: 0, sets: [SetPlan(target: max(1, target), isMax: false)], restSeconds: 0, isMini: true)
+    }
+
+    /// Affûtage : 3 séries faciles (≈ moitié du volume d'une séance), aucune jusqu'à l'échec.
+    public static func taper(max m: Int, restSeconds: Int) -> PlannedSession {
+        let target = max(1, Int((Double(max(m, 1)) * ProgramEngine.taperRatio).rounded()))
+        return PlannedSession(isTest: false, level: ProgramEngine.startingLevel(forMax: m), day: 0,
+                              sets: Array(repeating: SetPlan(target: target, isMax: false), count: ProgramEngine.taperSets),
+                              restSeconds: restSeconds, isTaper: true)
     }
 
     /// Test : une seule série, le plus de pompes possible.
@@ -88,6 +98,10 @@ public struct ProgramState: Sendable, Equatable, Codable {
     public var consecutiveHard: Int
     /// Repos ajouté après plusieurs séances difficiles (secondes).
     public var restBonus: Int
+    /// Objectif à portée : la prochaine séance est la séance légère d'affûtage.
+    public var taperDue: Bool
+    /// Affûtage fait : repos complet, puis test final.
+    public var afterTaper: Bool
 
     public init(goalReps: Int, trainingWeekdays: [Int], level: Int, startedAt: Date, lastTestMax: Int?) {
         self.goalReps = goalReps
@@ -105,11 +119,14 @@ public struct ProgramState: Sendable, Equatable, Codable {
         self.estimatedMax = max(1, lastTestMax ?? ProgramEngine.typicalMax(level: level))
         self.consecutiveHard = 0
         self.restBonus = 0
+        self.taperDue = false
+        self.afterTaper = false
     }
 
     private enum CodingKeys: String, CodingKey {
         case goalReps, trainingWeekdays, level, day, consecutiveFailures, sessionsSinceTest, nextIsTest, completed
         case startedAt, lastSessionAt, lastTestMax, bestSet, estimatedMax, consecutiveHard, restBonus
+        case taperDue, afterTaper
     }
 
     /// Lit aussi les programmes enregistrés avant le calcul par maximum estimé.
@@ -131,6 +148,8 @@ public struct ProgramState: Sendable, Equatable, Codable {
             ?? max(ProgramEngine.typicalMax(level: level), lastTestMax ?? 0)
         consecutiveHard = try c.decodeIfPresent(Int.self, forKey: .consecutiveHard) ?? 0
         restBonus = try c.decodeIfPresent(Int.self, forKey: .restBonus) ?? 0
+        taperDue = try c.decodeIfPresent(Bool.self, forKey: .taperDue) ?? false
+        afterTaper = try c.decodeIfPresent(Bool.self, forKey: .afterTaper) ?? false
     }
 }
 
@@ -143,6 +162,8 @@ public enum ProgramOutcome: Sendable, Equatable {
     case repeatSession
     /// Retour en arrière (deux échecs nets, ou échec ressenti comme difficile).
     case steppedBack
+    /// Séance d'affûtage faite : repos complet avant le test final.
+    case tapered
     /// Test terminé : nouveau maximum.
     case tested(max: Int, level: Int)
     /// Objectif atteint.
@@ -155,6 +176,7 @@ public enum ProgramOutcome: Sendable, Equatable {
         case .consolidate: "Séance réussie mais difficile : on la refait pour consolider."
         case .repeatSession: "Séance presque réussie : on la refait la prochaine fois."
         case .steppedBack: "Séance trop dure : on allège un peu pour mieux repartir."
+        case .tapered: "Séance légère faite : quelques jours de repos complet, puis le test final."
         case .tested(let max, _): "Test : \(max) pompes d'affilée. Séances recalculées sur ce maximum."
         case .completed(let max): "Objectif atteint : \(max) pompes d'affilée ! 🎉"
         }
@@ -165,7 +187,10 @@ public enum ProgramOutcome: Sendable, Equatable {
 ///
 /// Principes (voir README, « Programme ») :
 /// - 4 séries sous le maximum puis 1 série jusqu'à l'échec (meilleur gain d'endurance) ;
-/// - cycle de 3 séances d'intensité croissante, puis maximum estimé +7 % (≈ +7 % de volume par semaine) ;
+/// - cycle de 3 séances d'intensité croissante, puis maximum estimé +7 %, +5 % puis +4 % selon le niveau
+///   (les progrès ralentissent passé 40 puis 70 pompes) ;
+/// - au moins 48 h entre deux séances (récupération), quels que soient les jours choisis ;
+/// - objectif à portée : séance légère d'affûtage, 3 jours de repos complet, puis test final ;
 /// - la série jusqu'à l'échec, mesurée, relève le maximum estimé dès qu'elle le dépasse ;
 /// - le ressenti module la progression mais les pompes mesurées priment.
 public enum ProgramEngine {
@@ -174,8 +199,21 @@ public enum ProgramEngine {
     public static let sessionsBetweenTests = 6
     /// Sans séance depuis plus longtemps, un test est proposé à la reprise.
     public static let retestAfterDays = 14
-    /// Hausse du maximum estimé à la fin d'un cycle de 3 séances réussi.
-    public static let cycleGrowth = 0.07
+    /// Hausse du maximum estimé à la fin d'un cycle de 3 séances réussi : les progrès ralentissent avec le niveau.
+    public static func cycleGrowth(forMax m: Int) -> Double {
+        switch m {
+        case ..<40: 0.07
+        case ..<70: 0.05
+        default: 0.04
+        }
+    }
+    /// Jours minimum entre deux séances du programme (2 = au moins 48 h, un jour de repos entre les deux).
+    public static let minDaysBetweenSessions = 2
+    /// Jours entre la séance d'affûtage et le test final (4 = 3 jours de repos complet).
+    public static let daysBeforeFinalTest = 4
+    /// Affûtage : 3 séries à 45 % du maximum, soit environ la moitié du volume d'une séance.
+    public static let taperRatio = 0.45
+    public static let taperSets = 3
     /// Baisse du maximum estimé quand on recule depuis le jour 1.
     public static let stepBackFactor = 0.93
     /// Série jusqu'à l'échec nettement au-dessus du minimum : progrès clair.
@@ -227,9 +265,9 @@ public enum ProgramEngine {
 
     /// Prochaine séance du programme.
     public static func plannedSession(_ state: ProgramState) -> PlannedSession {
-        state.nextIsTest
-            ? .test(level: state.level)
-            : session(max: state.estimatedMax, day: state.day, restBonus: state.restBonus)
+        if state.nextIsTest { return .test(level: state.level) }
+        if state.taperDue { return .taper(max: state.estimatedMax, restSeconds: restSeconds(forMax: state.estimatedMax)) }
+        return session(max: state.estimatedMax, day: state.day, restBonus: state.restBonus)
     }
 
     /// Démarre un programme. Renvoie un programme déjà terminé si le test atteint l'objectif.
@@ -265,6 +303,8 @@ public enum ProgramEngine {
             s.consecutiveFailures = 0
             s.consecutiveHard = 0
             s.restBonus = 0
+            s.taperDue = false
+            s.afterTaper = false
             if best >= s.goalReps {
                 s.completed = true
                 return (s, .completed(max: best))
@@ -279,6 +319,13 @@ public enum ProgramEngine {
         if let best = setReps.max(), best >= s.goalReps {
             s.completed = true
             return (s, .completed(max: best))
+        }
+
+        if plan.isTaper {
+            s.taperDue = false
+            s.afterTaper = true
+            s.nextIsTest = true
+            return (s, .tapered)
         }
 
         let reps = plan.sets.indices.map { $0 < setReps.count ? setReps[$0] : 0 }
@@ -319,9 +366,12 @@ public enum ProgramEngine {
         s.estimatedMax = max(s.estimatedMax, lastSet)
         s.level = startingLevel(forMax: s.estimatedMax)
 
-        if s.sessionsSinceTest >= sessionsBetweenTests { s.nextIsTest = true }
         // Prêt pour le test final : la prochaine série « max » viserait déjà l'objectif.
-        if !s.nextIsTest, (plannedSession(s).sets.last?.target ?? 0) >= s.goalReps || s.estimatedMax >= s.goalReps {
+        // On passe d'abord par la séance légère d'affûtage, puis le repos, puis le test final.
+        let nextMaxSet = session(max: s.estimatedMax, day: s.day).sets.last?.target ?? 0
+        if nextMaxSet >= s.goalReps || s.estimatedMax >= s.goalReps {
+            s.taperDue = true
+        } else if s.sessionsSinceTest >= sessionsBetweenTests {
             s.nextIsTest = true
         }
         return (s, outcome)
@@ -334,7 +384,7 @@ public enum ProgramEngine {
                 s.day += 1
             } else {
                 s.day = 1
-                s.estimatedMax = max(s.estimatedMax + 1, Int((Double(s.estimatedMax) * (1 + cycleGrowth)).rounded()))
+                s.estimatedMax = max(s.estimatedMax + 1, Int((Double(s.estimatedMax) * (1 + cycleGrowth(forMax: s.estimatedMax))).rounded()))
             }
         }
     }
@@ -369,7 +419,8 @@ public enum ProgramEngine {
     public static func nextSessionDay(_ state: ProgramState, now: Date, calendar: Calendar) -> Date {
         if isSessionDue(state, now: now, calendar: calendar) { return calendar.startOfDay(for: now) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        return nextTrainingDay(from: tomorrow, weekdays: state.trainingWeekdays, calendar: calendar)
+        let from = max(tomorrow, earliestSessionDay(state, calendar: calendar) ?? tomorrow)
+        return nextTrainingDay(from: from, weekdays: state.trainingWeekdays, calendar: calendar)
     }
 
     // MARK: - Projection
@@ -396,8 +447,7 @@ public enum ProgramEngine {
             out.append(ProjectedSession(date: day, plan: plan, estimatedMax: s.estimatedMax, isFinalTest: plan.isTest && completes))
             if completes || next.completed { break }
             s = next
-            let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-            day = nextTrainingDay(from: tomorrow, weekdays: s.trainingWeekdays, calendar: calendar)
+            day = nextSessionDay(s, now: day, calendar: calendar)
         }
         return out
     }
@@ -405,7 +455,23 @@ public enum ProgramEngine {
     /// Une séance du programme est-elle à faire aujourd'hui ?
     public static func isSessionDue(_ state: ProgramState, now: Date, calendar: Calendar) -> Bool {
         guard !state.completed, isTrainingDay(now, weekdays: state.trainingWeekdays, calendar: calendar) else { return false }
-        if let last = state.lastSessionAt, calendar.isDate(last, inSameDayAs: now) { return false }
+        if let earliest = earliestSessionDay(state, calendar: calendar), calendar.startOfDay(for: now) < earliest { return false }
         return true
+    }
+
+    /// Écart minimum, en jours, entre la dernière séance et la suivante.
+    public static func requiredGap(_ state: ProgramState) -> Int {
+        state.afterTaper ? daysBeforeFinalTest : minDaysBetweenSessions
+    }
+
+    /// Premier jour possible pour la prochaine séance (récupération après la dernière), nil sans séance passée.
+    public static func earliestSessionDay(_ state: ProgramState, calendar: Calendar) -> Date? {
+        guard let last = state.lastSessionAt else { return nil }
+        return calendar.date(byAdding: .day, value: requiredGap(state), to: calendar.startOfDay(for: last))
+    }
+
+    /// Repos complet aujourd'hui : veille d'un test (ou repos d'avant test final), pas de mini-séries.
+    public static func isFullRestDay(_ state: ProgramState) -> Bool {
+        state.nextIsTest
     }
 }

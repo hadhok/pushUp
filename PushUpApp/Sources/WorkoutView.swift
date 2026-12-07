@@ -103,6 +103,7 @@ struct WorkoutView: View {
         guard let g = model.guided else { return model.mode == .form ? "Séance libre · bien faites" : "Séance libre" }
         if g.plan.isTest { return "Test : le maximum d'affilée" }
         if g.plan.isMini { return g.isFinished ? "Mini-série faite" : "Mini-série · sans forcer" }
+        if g.plan.isTaper && !g.isFinished { return "Séance légère · série \(g.setIndex + 1) sur \(g.plan.sets.count)" }
         if g.isFinished { return "Séance terminée" }
         let n = g.plan.sets.count
         return isResting ? "Série \(g.setIndex + 1) sur \(n) · faite" : "Série \(g.setIndex + 1) sur \(n)"

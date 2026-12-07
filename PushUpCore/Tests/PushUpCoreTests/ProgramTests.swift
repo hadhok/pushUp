@@ -152,7 +152,62 @@ final class ProgramEngineTests: XCTestCase {
         (s, _) = ProgramEngine.apply(setReps: reps, effort: .ok, to: s, at: date)
         XCTAssertFalse(s.nextIsTest)
         (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
-        XCTAssertTrue(s.nextIsTest) // cycle suivant : max estimé 20 = objectif
+        // Cycle suivant : max estimé 20 = objectif. D'abord la séance légère d'affûtage, puis le test final.
+        XCTAssertTrue(s.taperDue)
+        XCTAssertFalse(s.nextIsTest)
+        let taper = ProgramEngine.plannedSession(s)
+        XCTAssertTrue(taper.isTaper)
+        XCTAssertEqual(taper.sets.map(\.isMax), [false, false, false])
+        // Environ la moitié du volume d'une séance normale.
+        let normal = ProgramEngine.session(max: s.estimatedMax, day: 1).totalTarget
+        XCTAssertLessThanOrEqual(Double(taper.totalTarget) / Double(normal), 0.55)
+        var outcome: ProgramOutcome
+        (s, outcome) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
+        XCTAssertEqual(outcome, .tapered)
+        XCTAssertTrue(s.nextIsTest)
+        XCTAssertTrue(s.afterTaper)
+        XCTAssertTrue(ProgramEngine.isFullRestDay(s))
+        (s, outcome) = ProgramEngine.apply(setReps: [21], effort: nil, to: s, at: date)
+        XCTAssertEqual(outcome, .completed(max: 21))
+    }
+
+    func testFailedFinalTestResumesTraining() {
+        var s = state(max: 19, goal: 20)
+        s.afterTaper = true
+        s.nextIsTest = true
+        (s, _) = ProgramEngine.apply(setReps: [18], effort: nil, to: s, at: date)
+        XCTAssertFalse(s.afterTaper)
+        XCTAssertFalse(s.taperDue)
+        XCTAssertEqual([s.estimatedMax, s.day], [18, 1])
+    }
+
+    func testGrowthSlowsWithLevel() {
+        XCTAssertEqual(ProgramEngine.cycleGrowth(forMax: 30), 0.07)
+        XCTAssertEqual(ProgramEngine.cycleGrowth(forMax: 50), 0.05)
+        XCTAssertEqual(ProgramEngine.cycleGrowth(forMax: 80), 0.04)
+        for (start, expected) in [(50, 53), (80, 83)] {
+            var s = state(max: start, day: 3, goal: 200)
+            (s, _) = ProgramEngine.apply(setReps: perfect(s), effort: .ok, to: s, at: date)
+            XCTAssertEqual(s.estimatedMax, expected)
+        }
+    }
+
+    func testSessionsKeepFortyEightHoursApart() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9))!
+        func day(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: monday)! }
+        var s = state()
+        s.trainingWeekdays = [2, 3, 4, 5, 6] // du lundi au vendredi
+        s.lastSessionAt = monday
+        XCTAssertFalse(ProgramEngine.isSessionDue(s, now: day(1), calendar: calendar))
+        XCTAssertTrue(ProgramEngine.isSessionDue(s, now: day(2), calendar: calendar))
+        XCTAssertTrue(calendar.isDate(ProgramEngine.nextSessionDay(s, now: day(0), calendar: calendar), inSameDayAs: day(2)))
+        // Après l'affûtage : 3 jours de repos complet avant le test final.
+        s.afterTaper = true
+        s.nextIsTest = true
+        XCTAssertFalse(ProgramEngine.isSessionDue(s, now: day(3), calendar: calendar))
+        XCTAssertTrue(calendar.isDate(ProgramEngine.nextSessionDay(s, now: day(0), calendar: calendar), inSameDayAs: day(4)))
     }
 
     func testReachingGoalCompletesProgram() {
@@ -204,7 +259,13 @@ final class ProgramEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(plan.last?.estimatedMax ?? 0, 40)
         XCTAssertTrue(plan.contains { $0.plan.isTest && !$0.isFinalTest }) // test de contrôle
         XCTAssertTrue(plan.allSatisfy { [2, 4, 6].contains(calendar.component(.weekday, from: $0.date)) })
-        XCTAssertEqual(zip(plan, plan.dropFirst()).filter { $0.date >= $1.date }.count, 0)
+        // Au moins 48 h entre deux séances, et 3 jours de repos complet entre l'affûtage et le test final.
+        func gap(_ a: Date, _ b: Date) -> Int { calendar.dateComponents([.day], from: a, to: b).day ?? 0 }
+        XCTAssertEqual(zip(plan, plan.dropFirst()).filter { gap($0.date, $1.date) < 2 }.count, 0)
+        let taper = plan[plan.count - 2]
+        XCTAssertTrue(taper.plan.isTaper)
+        XCTAssertGreaterThanOrEqual(gap(taper.date, plan[plan.count - 1].date), 4)
+        XCTAssertEqual(plan.filter(\.plan.isTaper).count, 1)
         // Le maximum estimé ne baisse jamais quand tout est réussi.
         XCTAssertEqual(zip(plan, plan.dropFirst()).filter { $0.estimatedMax > $1.estimatedMax }.count, 0)
     }

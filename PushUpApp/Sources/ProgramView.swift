@@ -88,7 +88,8 @@ struct ProgramView: View {
             } else {
                 Section {
                     LabeledContent("Prochaine séance", value: due ? "Aujourd'hui" : nextDay.formatted(.dateTime.weekday(.wide).day()))
-                    LabeledContent("Au programme", value: plan.isTest ? "Test du maximum" : plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: " · "))
+                    LabeledContent("Au programme", value: state.afterTaper ? "Test final" : plan.isTest ? "Test du maximum"
+                        : plan.isTaper ? "Séance légère · \(plan.setsText)" : plan.setsText)
                     LabeledContent("Jours", value: WeekdayFormatting.describe(state.trainingWeekdays))
                     NavigationLink {
                         ProgramPlanView()
@@ -110,7 +111,10 @@ struct ProgramView: View {
                 } header: {
                     Text("Comment ça avance")
                 } footer: {
-                    Text("Les séries sont calculées sur votre maximum estimé. La dernière se fait jusqu'au bout : si vous dépassez votre maximum, les séances suivantes montent aussitôt. Chaque cycle de 3 séances réussi ajoute environ 7 %. « Difficile » : on refait la séance. Un test toutes les 2 semaines recale le tout.")
+                    Text("Les séries sont calculées sur votre maximum estimé. La dernière se fait jusqu'au bout : si vous dépassez votre maximum, les séances suivantes montent aussitôt. Chaque cycle de 3 séances réussi ajoute 7 % (5 % passé 40 pompes, 4 % passé 70). « Difficile » : on refait la séance. Un test toutes les 6 séances recale le tout. Toujours au moins 48 h entre deux séances. Quand l'objectif est à portée : une séance légère, 3 jours de repos complet, puis le test final.")
+                }
+                Section {
+                    PullBalanceTip()
                 }
             }
 
@@ -188,7 +192,7 @@ struct ProgramSetupView: View {
                 } header: {
                     Text("Jours d'entraînement")
                 } footer: {
-                    Text("3 séances par semaine conseillées, avec un jour de repos entre deux séances.")
+                    Text("3 jours conseillés, par exemple lundi, mercredi et vendredi. L'app garde toujours au moins 48 h entre deux séances : avec plus de jours cochés, certains deviennent des jours de repos.")
                 }
 
                 if existing == nil {
@@ -399,7 +403,7 @@ struct ProgramPlanView: View {
     private func plannedRow(_ p: ProjectedSession) -> some View {
         let isToday = calendar.isDateInToday(p.date)
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: p.isFinalTest ? "flag.checkered" : p.plan.isTest ? "stopwatch" : "circle")
+            Image(systemName: p.isFinalTest ? "flag.checkered" : p.plan.isTest ? "stopwatch" : p.plan.isTaper ? "leaf" : "circle")
                 .foregroundStyle(isToday || p.isFinalTest ? Color.accentOrange : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(isToday ? "Aujourd'hui" : p.date.formatted(.dateTime.weekday(.wide).day()))
@@ -422,7 +426,7 @@ struct ProgramPlanView: View {
     private func detail(_ p: ProjectedSession) -> String {
         if p.isFinalTest { return "Test final : le maximum d'affilée, pour valider l'objectif" }
         if p.plan.isTest { return "Test du maximum (contrôle)" }
-        let sets = p.plan.sets.map { $0.isMax ? "\($0.target)+" : "\($0.target)" }.joined(separator: " · ")
-        return "J\(p.plan.day) · \(sets) · max estimé \(p.estimatedMax)"
+        if p.plan.isTaper { return "Séance légère · \(p.plan.setsText) · puis 3 jours de repos" }
+        return "J\(p.plan.day) · \(p.plan.setsText) · max estimé \(p.estimatedMax)"
     }
 }

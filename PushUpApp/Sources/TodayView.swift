@@ -176,9 +176,9 @@ struct TodayView: View {
         if let state = program.state, !state.completed {
             let plan = ProgramEngine.plannedSession(state)
             if ProgramEngine.isSessionDue(state, now: now, calendar: calendar) {
-                programCard(plan)
+                programCard(plan, state: state)
             } else {
-                if miniSetsEnabled, !state.nextIsTest {
+                if miniSetsEnabled, !ProgramEngine.isFullRestDay(state), !programDoneToday(state) {
                     miniSetCard(state, plan: plan)
                 } else {
                     restDayCard(state, plan: plan)
@@ -201,17 +201,25 @@ struct TodayView: View {
         }
     }
 
-    private func programCard(_ plan: PlannedSession) -> some View {
+    private func programCard(_ plan: PlannedSession, state: ProgramState) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Eyebrow(text: "Séance du programme")
                 Spacer()
-                Text(plan.isTest ? "Test" : "Niveau \(plan.level) · Jour \(plan.day)")
+                Text(plan.isTest ? (state.afterTaper ? "Test final" : "Test") : plan.shortLabel)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if plan.isTest {
-                Text("Test : le maximum d'affilée")
+            if plan.isTaper {
+                Text("Séance légère : \(plan.totalTarget) pompes")
+                    .font(.title2.weight(.heavy))
+                SetChips(plan: plan)
+                Text("L'objectif est à portée. Avant le test final, on allège : \(plan.sets.count) séries faciles, sans aller jusqu'à l'échec, puis 3 jours de repos complet pour arriver frais.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if plan.isTest {
+                Text(state.afterTaper ? "Test final : \(state.goalReps) d'affilée" : "Test : le maximum d'affilée")
                     .font(.title2.weight(.heavy))
                 Text("Une seule série, le plus de pompes possible sans pause. Le résultat règle votre niveau.")
                     .font(.subheadline)
@@ -233,12 +241,29 @@ struct TodayView: View {
         .card()
     }
 
+    private func programDoneToday(_ state: ProgramState) -> Bool {
+        state.lastSessionAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+    }
+
     private func restDayCard(_ state: ProgramState, plan: PlannedSession) -> some View {
         let next = ProgramEngine.nextSessionDay(state, now: now, calendar: calendar)
+        let nextText = next.formatted(.dateTime.weekday(.wide).day())
+        let title: String
+        let detail: String
+        if programDoneToday(state) {
+            title = "Séance du programme faite"
+            detail = "Prochaine séance : \(nextText). Au moins 48 h entre deux séances : c'est au repos que le muscle se renforce."
+        } else if state.afterTaper {
+            title = "Repos complet avant le test final"
+            detail = "Test final \(nextText). Pas de pompes d'ici là : vous arriverez frais pour viser \(state.goalReps) d'affilée."
+        } else {
+            title = "Jour de repos pour le programme"
+            detail = "Prochaine séance du programme : \(nextText). Vous pouvez quand même faire des pompes pour l'objectif du jour."
+        }
         return freeCard(
             eyebrow: "Séance libre",
-            title: "Jour de repos pour le programme",
-            detail: "Prochaine séance du programme : \(next.formatted(.dateTime.weekday(.wide).day())). Vous pouvez quand même faire des pompes pour l'objectif du jour.",
+            title: title,
+            detail: detail,
             secondary: ("Avancer la séance du programme", { launch = WorkoutLaunch(plan: plan) })
         )
     }
@@ -323,6 +348,7 @@ struct TodayView: View {
     }
 
     private func planExplanation(_ plan: PlannedSession) -> String {
+        if plan.isTaper { return "Le chiffre = pompes à faire dans la série, sans forcer. \(restText(plan.restSeconds)) de repos entre chaque." }
         var text = "Le chiffre = pompes à faire dans la série."
         if let last = plan.sets.last, last.isMax {
             text += " Dernière série : au moins \(last.target), puis le plus possible."

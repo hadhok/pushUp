@@ -11,7 +11,10 @@ Spécifications complètes : [SPECS.md](SPECS.md).
   choisi sur la carte ou par adresse).
 - **Programme calculé sur votre maximum** : chaque séance = 4 séries sous le maximum (45–70 %) puis une série
   jusqu'au bout (70–90 % minimum), sur un cycle de 3 séances d'intensité croissante. La série jusqu'au bout relève
-  le maximum estimé dès qu'elle le dépasse ; un cycle réussi l'augmente de 7 % (≈ +7 % de volume par semaine).
+  le maximum estimé dès qu'elle le dépasse ; un cycle réussi l'augmente de 7 % (5 % passé 40 pompes, 4 % passé 70 :
+  les progrès ralentissent avec le niveau). Toujours au moins 48 h entre deux séances, quels que soient les jours cochés.
+  Objectif à portée : séance légère d'affûtage (3 séries à 45 %), 3 jours de repos complet, puis test final.
+  Rappel d'équilibre : un exercice de tirage (rowing inversé, élastique) à chaque séance.
   Ressenti : *Facile* + série max ≥ 120 % → on saute une séance ; *Difficile* → on refait la séance (2 fois de suite :
   +15 s de repos) ou, en cas d'échec, on recule tout de suite ; les pompes mesurées priment sur le ressenti.
   Repos : 1 min jusqu'à 20 pompes, +15 s par tranche de 15 (2 min max). Test de contrôle toutes les 6 séances.
