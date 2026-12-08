@@ -143,19 +143,29 @@ enum ReminderScheduler {
         center.removeAllPendingNotificationRequests()
         let calendar = Calendar.autoupdatingCurrent
         let now = Date()
-        let programDueToday = program.map { ProgramEngine.isSessionDue($0, now: now, calendar: calendar) } ?? false
+        let active = program.flatMap { $0.completed ? nil : $0 }
+        let programDueToday = active.map { ProgramEngine.isSessionDue($0, now: now, calendar: calendar) } ?? false
+        // Séance du programme déjà faite aujourd'hui : la journée compte comme faite.
+        let programDoneToday = active?.lastSessionAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+        // Jour de la prochaine séance : seul ce jour-là annonce une séance du programme.
+        let nextProgramDay = active.map { ProgramEngine.nextSessionDay($0, now: now, calendar: calendar) }
         var requests: [UNNotificationRequest] = []
 
         for reminder in reminders where reminder.kind == .time {
-            let skipToday = reminder.skipIfGoalReached && todayTotal >= goal && !programDueToday
+            let goalDone = todayTotal >= goal && !programDueToday
+            let skipToday = reminder.skipIfGoalReached && (goalDone || programDoneToday)
             let dates = ReminderPlanner.occurrences(
                 minutes: reminder.minutes, weekdays: reminder.weekdays, daysAhead: daysAhead,
                 now: now, calendar: calendar, skipToday: skipToday
             )
             for date in dates {
+                // Repos complet avant le test final : pas de rappel d'ici là.
+                if let active, active.afterTaper, let nextProgramDay, calendar.startOfDay(for: date) < nextProgramDay { continue }
+                let isProgramDay = nextProgramDay.map { calendar.isDate(date, inSameDayAs: $0) } ?? false
                 let content = UNMutableNotificationContent()
                 content.title = "PushUp"
-                content.body = timeMessage(for: date, goal: goal, todayTotal: todayTotal, program: program, calendar: calendar)
+                content.body = timeMessage(for: date, goal: goal, todayTotal: todayTotal,
+                                           program: isProgramDay ? active : nil, calendar: calendar)
                 content.sound = .default
                 let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
@@ -189,13 +199,13 @@ enum ReminderScheduler {
 
     private static func timeMessage(for date: Date, goal: Int, todayTotal: Int, program: ProgramState?, calendar: Calendar) -> String {
         let isToday = calendar.isDate(date, inSameDayAs: Date())
-        if let program, !program.completed,
-           ProgramEngine.isTrainingDay(date, weekdays: program.trainingWeekdays, calendar: calendar),
-           !isToday || ProgramEngine.isSessionDue(program, now: Date(), calendar: calendar) {
+        // `program` n'est donné que pour le jour de la prochaine séance du programme.
+        if let program {
             let plan = ProgramEngine.plannedSession(program)
-            return plan.isTest
-                ? "Séance du programme : test du maximum aujourd'hui 💪"
-                : "Séance du programme : niveau \(plan.level), jour \(plan.day) 💪"
+            if program.afterTaper { return "Test final aujourd'hui : \(program.goalReps) pompes d'affilée. Vous êtes reposé, à vous ! 🏁" }
+            if plan.isTest { return "Séance du programme : test du maximum aujourd'hui 💪" }
+            if plan.isTaper { return "Séance du programme : séance légère, sans forcer, avant le test final 🍃" }
+            return "Séance du programme aujourd'hui : niveau \(plan.level), jour \(plan.day) 💪"
         }
         if isToday && todayTotal > 0 && todayTotal < goal {
             let remaining = goal - todayTotal

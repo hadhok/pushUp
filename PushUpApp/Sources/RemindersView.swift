@@ -183,7 +183,9 @@ private struct TimeReminderEditor: View {
                 Text(WeekdayFormatting.describe(reminder.weekdays))
             }
             Section {
-                Toggle("Pas de rappel si l'objectif du jour est atteint", isOn: $reminder.skipIfGoalReached)
+                Toggle("Pas de rappel si c'est déjà fait", isOn: $reminder.skipIfGoalReached)
+            } footer: {
+                Text("Pas de rappel le jour où l'objectif du jour est atteint ou la séance du programme faite.")
             }
         }
         .navigationTitle(isNew ? "Nouveau rappel" : "Rappel")
