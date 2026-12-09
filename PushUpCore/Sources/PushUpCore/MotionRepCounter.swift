@@ -51,7 +51,7 @@ public struct MotionRepCounter: Sendable {
         public var calibratedFactor: Double = 0.3
         /// Début d'une pompe : dernier instant, dans les `descentLead` secondes avant la descente, où le signal
         /// était encore en haut (à `topTolerance` × seuil près). Le temps passé à se préparer n'est pas compté.
-        public var descentLead: TimeInterval = 3
+        public var descentLead: TimeInterval = 1.5
         public var topTolerance: Double = 0.25
 
         public init() {}
