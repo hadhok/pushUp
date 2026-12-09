@@ -28,6 +28,18 @@ final class QuarterTurnTests: XCTestCase {
 
 final class MotionRepCounterTests: XCTestCase {
     /// Hauteur de tête : maintien en haut, puis `reps` oscillations de `amplitude` px (image de 1000 px de haut).
+    func testFirstRepStartsWhenGoingDown() {
+        // 6 s immobile en haut (on se prépare), puis 3 pompes de 1,4 s.
+        var counter = MotionRepCounter()
+        var durations: [Double] = []
+        for p in headTrack(reps: 3, holdBefore: 6, noise: 2) where counter.process(p.y, referenceLength: 1000, at: p.t) {
+            durations.append(counter.lastRep?.duration ?? 0)
+        }
+        XCTAssertEqual(durations.count, 3)
+        XCTAssertLessThan(durations[0], 1.6)
+        XCTAssertLessThan(abs(durations[0] - durations[1]), 0.4)
+    }
+
     private func headTrack(
         reps: Int, amplitude: Double = 150, base: Double = 500, repDuration: Double = 1.4,
         holdBefore: Double = 1.0, amplitudeEnd: Double? = nil, noise: Double = 0, fps: Double = 30

@@ -49,6 +49,10 @@ public struct MotionRepCounter: Sendable {
         public var amplitudeHistory: Int = 5
         /// Avec un calibrage mémorisé (pas encore confirmé), il faut au moins cette fraction de l'amplitude calibrée.
         public var calibratedFactor: Double = 0.3
+        /// Début d'une pompe : dernier instant, dans les `descentLead` secondes avant la descente, où le signal
+        /// était encore en haut (à `topTolerance` × seuil près). Le temps passé à se préparer n'est pas compté.
+        public var descentLead: TimeInterval = 3
+        public var topTolerance: Double = 0.25
 
         public init() {}
     }
@@ -79,6 +83,8 @@ public struct MotionRepCounter: Sendable {
     /// Instant où le point haut actuel a été atteint, et point haut au début de la descente en cours.
     private var topTime: TimeInterval = 0
     private var descent: (top: Double, start: TimeInterval)?
+    /// Mesures récentes en haut (phase `.up`), pour dater le début de la descente.
+    private var upHistory: [(t: TimeInterval, v: Double)] = []
 
     private var lastValue: Double?
     private var lastSeen: TimeInterval?
@@ -106,6 +112,7 @@ public struct MotionRepCounter: Sendable {
         lastSeen = nil
         pendingBottom = nil
         descent = nil
+        upHistory = []
     }
 
     /// Nombre d'amplitudes mesurées pendant cette séance.
@@ -156,7 +163,15 @@ public struct MotionRepCounter: Sendable {
             if v >= (top ?? v) { topTime = t }
             let currentTop = max(top ?? v, v)
             top = currentTop
+            upHistory.append((t, v))
+            if let first = upHistory.first, t - first.t > config.descentLead {
+                upHistory.removeAll { t - $0.t > config.descentLead }
+            }
             if currentTop - v >= th {
+                // La pompe commence quand on quitte le haut, pas quand on s'est mis en position.
+                let recentTop = upHistory.map(\.v).max() ?? currentTop
+                let leftTop = upHistory.last { recentTop - $0.v <= config.topTolerance * th }?.t ?? topTime
+                upHistory = []
                 // Début d'une descente : on peut mesurer l'amplitude de la pompe précédente.
                 if let pending = pendingBottom, t - pending.time <= config.maxRestForAmplitude {
                     recordAmplitude(currentTop - pending.value)
@@ -164,7 +179,7 @@ public struct MotionRepCounter: Sendable {
                 pendingBottom = nil
                 phase = .down
                 bottom = v
-                descent = (currentTop, topTime)
+                descent = (currentTop, max(topTime, leftTop))
             }
 
         case .down:
