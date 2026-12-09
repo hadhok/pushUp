@@ -174,12 +174,13 @@ public struct MotionRepCounter: Sendable {
                 upHistory = []
                 // Début d'une descente : on peut mesurer l'amplitude de la pompe précédente.
                 if let pending = pendingBottom, t - pending.time <= config.maxRestForAmplitude {
-                    recordAmplitude(currentTop - pending.value)
+                    recordAmplitude(recentTop - pending.value)
                 }
                 pendingBottom = nil
                 phase = .down
                 bottom = v
-                descent = (currentTop, max(topTime, leftTop))
+                // Amplitude mesurée depuis le haut récent, pas depuis une position de préparation plus haute.
+                descent = (recentTop, max(topTime, leftTop))
             }
 
         case .down:

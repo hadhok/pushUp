@@ -40,6 +40,19 @@ final class MotionRepCounterTests: XCTestCase {
         XCTAssertLessThan(abs(durations[0] - durations[1]), 0.4)
     }
 
+    func testPreparationPositionDoesNotInflateAmplitude() {
+        // 2 s un peu plus haut (on se met en place), 4 s en planche, puis 3 pompes de 150 px.
+        var counter = MotionRepCounter()
+        var track = (0..<60).map { (t: Double($0) / 30, y: 530.0) }
+        track += headTrack(reps: 3, holdBefore: 4).map { (t: $0.t + 2, y: $0.y) }
+        var amplitudes: [Double] = []
+        for p in track where counter.process(p.y, referenceLength: 1000, at: p.t) {
+            amplitudes.append(counter.lastRep?.amplitude ?? 0)
+        }
+        XCTAssertEqual(amplitudes.count, 3)
+        XCTAssertEqual(amplitudes[0], 150, accuracy: 10)
+    }
+
     private func headTrack(
         reps: Int, amplitude: Double = 150, base: Double = 500, repDuration: Double = 1.4,
         holdBefore: Double = 1.0, amplitudeEnd: Double? = nil, noise: Double = 0, fps: Double = 30
