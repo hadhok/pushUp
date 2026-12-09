@@ -173,6 +173,21 @@ final class SessionAnalysisTests: XCTestCase {
         XCTAssertEqual(a.scoreChange ?? 0, -24, accuracy: 1e-9)
         XCTAssertTrue(a.insights.contains { $0.text.contains("technique") })
     }
+
+    func testRestMovementsAreLeftOut() {
+        // 2 séries de 3 pompes ; pendant le repos, 2 mouvements parasites enregistrés avec la série 1.
+        var reps: [RepSample] = []
+        for i in 0..<3 { reps.append(RepSample(time: Double(i) * 1.5, duration: 1.5, set: 0)) }
+        reps.append(RepSample(time: 30, duration: 20, set: 0))
+        reps.append(RepSample(time: 55, duration: 6, set: 0))
+        for i in 0..<3 { reps.append(RepSample(time: 90 + Double(i) * 1.5, duration: 1.5, set: 1)) }
+        let a = try! XCTUnwrap(SessionAnalysis.analyze(reps, setReps: [3, 3]))
+        XCTAssertEqual(a.repCount, 6)
+        XCTAssertEqual(a.pauseCount, 0)
+        XCTAssertEqual(a.slowestDuration, 1.5)
+        // Séance libre : rien n'est écarté.
+        XCTAssertEqual(SessionAnalysis.countedReps(reps, setReps: []).count, 8)
+    }
 }
 
 final class AchievementTests: XCTestCase {

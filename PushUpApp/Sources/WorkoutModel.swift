@@ -219,7 +219,8 @@ final class WorkoutModel {
         let total = max(0, update.count - countBaseline)
         count = total
         if firstFrameTime == nil { firstFrameTime = update.timestamp }
-        if var rep = update.rep {
+        // Séance guidée : seules les pompes faites pendant une série comptent (pas les mouvements du repos).
+        if var rep = update.rep, guided.map({ $0.phase == .counting }) ?? true {
             rep.time -= firstFrameTime ?? rep.time
             rep.set = guided?.setIndex ?? 0
             repLog.append(rep)

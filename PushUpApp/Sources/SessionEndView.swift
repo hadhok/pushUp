@@ -226,7 +226,7 @@ struct SessionEndView: View {
             }
             .buttonStyle(.plain)
             if showAnalysis {
-                SessionAnalysisView(reps: end.result.reps)
+                SessionAnalysisView(reps: end.result.reps, setReps: end.result.setReps)
             }
         }
         .card(padding: 16, radius: 18)

@@ -56,9 +56,24 @@ public struct SessionAnalysis: Sendable, Equatable {
     public static let pauseThreshold: TimeInterval = 4
     public static let minimumReps = 3
 
+    /// Pompes réellement comptées dans chaque série d'une séance guidée : les mouvements détectés pendant
+    /// le repos (on se relève, on revient vers l'iPhone…) étaient enregistrés avec la série précédente.
+    /// Garde les `setReps[i]` premières pompes de chaque série ; séance libre (`setReps` vide) : tout.
+    public static func countedReps(_ samples: [RepSample], setReps: [Int]) -> [RepSample] {
+        guard !setReps.isEmpty else { return samples }
+        var kept: [Int: Int] = [:]
+        return samples.sorted { $0.time < $1.time }.filter { rep in
+            let limit = rep.set < setReps.count ? setReps[rep.set] : 0
+            let n = kept[rep.set, default: 0]
+            guard n < limit else { return false }
+            kept[rep.set] = n + 1
+            return true
+        }
+    }
+
     /// nil s'il y a trop peu de pompes pour une analyse.
-    public static func analyze(_ samples: [RepSample]) -> SessionAnalysis? {
-        let reps = samples.sorted { $0.time < $1.time }
+    public static func analyze(_ samples: [RepSample], setReps: [Int] = []) -> SessionAnalysis? {
+        let reps = countedReps(samples, setReps: setReps)
         guard reps.count >= minimumReps else { return nil }
         let durations = reps.map(\.duration)
 

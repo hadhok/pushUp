@@ -5,6 +5,8 @@ import SwiftUI
 /// Analyse de fin de séance : rythme, fatigue, amplitude, conseils.
 struct SessionAnalysisView: View {
     let reps: [RepSample]
+    /// Pompes de chaque série (séance guidée) : les mouvements pendant les repos sont écartés.
+    var setReps: [Int] = []
 
     private struct Point: Identifiable {
         let index: Int
@@ -15,8 +17,8 @@ struct SessionAnalysisView: View {
     }
 
     var body: some View {
-        if let analysis = SessionAnalysis.analyze(reps) {
-            let points = reps.sorted { $0.time < $1.time }.enumerated().map { i, rep in
+        if let analysis = SessionAnalysis.analyze(reps, setReps: setReps) {
+            let points = SessionAnalysis.countedReps(reps, setReps: setReps).enumerated().map { i, rep in
                 Point(index: i + 1, duration: rep.duration, amplitude: analysis.relativeAmplitudes[safe: i] ?? nil, set: rep.set)
             }
             VStack(alignment: .leading, spacing: 16) {
@@ -186,7 +188,7 @@ struct SessionDetailView: View {
             }
             if !session.isManual {
                 Section("Analyse") {
-                    SessionAnalysisView(reps: session.reps)
+                    SessionAnalysisView(reps: session.reps, setReps: session.setReps)
                         .padding(.vertical, 4)
                 }
             }
