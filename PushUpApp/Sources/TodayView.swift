@@ -1,6 +1,7 @@
 import PushUpCore
 import SwiftData
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// Séance à lancer (programme ou libre).
@@ -73,6 +74,10 @@ struct TodayView: View {
             publishWidget()
         }
         .onChange(of: goal) { _, _ in publishWidget() }
+        // Programme modifié (objectif, jours…) : les rappels annoncent les bonnes séances.
+        .onChange(of: program.state) { _, _ in refreshReminders() }
+        // Passage à minuit (ou changement d'heure) avec l'app ouverte : nouvelle journée.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in refresh() }
         .sensoryFeedback(.success, trigger: celebration)
     }
 

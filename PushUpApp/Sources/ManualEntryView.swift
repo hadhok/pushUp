@@ -42,7 +42,7 @@ struct ManualEntryView: View {
                         try? context.save()
                         dismiss()
                     }
-                    .disabled(count < 1)
+                    .disabled(count < 1 || count > 1000)
                 }
             }
         }

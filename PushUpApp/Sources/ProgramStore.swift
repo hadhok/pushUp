@@ -45,6 +45,12 @@ final class ProgramStore {
 
     func update(goalReps: Int, trainingWeekdays: [Int]) {
         guard var s = state else { return }
+        if goalReps != s.goalReps, s.taperDue || s.afterTaper {
+            // Nouvel objectif : l'affûtage prévu pour l'ancien n'a plus lieu d'être (recalculé à la séance suivante).
+            if s.afterTaper { s.nextIsTest = false }
+            s.taperDue = false
+            s.afterTaper = false
+        }
         s.goalReps = goalReps
         s.trainingWeekdays = trainingWeekdays
         s.completed = s.bestSet >= goalReps

@@ -8,6 +8,9 @@ struct WorkoutView: View {
     @Bindable var model: WorkoutModel
     /// Appelé quand l'utilisateur termine la séance.
     var onFinish: () -> Void
+    /// Abandon sans rien enregistrer.
+    var onCancel: () -> Void = {}
+    @State private var confirmStop = false
 
     @AppStorage(SettingsKey.showDebugTools) private var showDebugTools = false
 
@@ -86,8 +89,10 @@ struct WorkoutView: View {
                 }
             }
             Spacer()
-            if model.guided != nil {
-                Button(action: onFinish) {
+            if let g = model.guided {
+                Button {
+                    if g.isFinished { onFinish() } else { confirmStop = true }
+                } label: {
                     Text("Terminer")
                         .font(.body.weight(.semibold))
                         .padding(.horizontal, 18)
@@ -95,6 +100,14 @@ struct WorkoutView: View {
                         .background(.white.opacity(0.16), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .confirmationDialog("Arrêter la séance ?", isPresented: $confirmStop, titleVisibility: .visible) {
+                    Button("Enregistrer les séries faites") { onFinish() }
+                    Button("Abandonner sans enregistrer", role: .destructive) { onCancel() }
+                    Button("Continuer la séance", role: .cancel) {}
+                } message: {
+                    Text(g.plan.isMini ? "La mini-série n'est pas terminée."
+                         : "Séance incomplète : si vous l'enregistrez, le programme la compte comme une séance pas tout à fait réussie.")
+                }
             }
         }
     }

@@ -41,9 +41,12 @@ struct WorkoutSessionView: View {
         Group {
             switch model.access {
             case .granted:
-                WorkoutView(model: model) {
-                    finish()
-                }
+                WorkoutView(model: model, onFinish: { finish() }, onCancel: {
+                    guard !didFinish else { return }
+                    didFinish = true
+                    model.stop()
+                    dismiss()
+                })
             case .unknown:
                 PermissionView(onRequest: { Task { await model.requestAccess() } }, onClose: { dismiss() })
             case .denied:
