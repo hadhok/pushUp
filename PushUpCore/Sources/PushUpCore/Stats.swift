@@ -45,6 +45,18 @@ public struct Records: Sendable, Equatable {
     public var activeDays: Int
 }
 
+/// Bilan d'un mois (vue calendrier).
+public struct MonthSummary: Sendable, Equatable {
+    public var total: Int
+    public var activeDays: Int
+    /// Jours où l'objectif du jour est atteint.
+    public var goalDays: Int
+    /// Jours du mois déjà passés (aujourd'hui inclus).
+    public var elapsedDays: Int
+    public var bestDay: DayTotal?
+    public var averagePerActiveDay: Int
+}
+
 public enum PushUpStats {
     public static let jokerEvery = 7
     public static let maxJokers = 2
@@ -141,6 +153,39 @@ public enum PushUpStats {
         }
         best = max(best, current)
         return StreakInfo(current: current, best: best, jokers: jokers, todayDone: todayDone, jokerDays: jokerDays)
+    }
+
+    /// Cases d'un calendrier mensuel : `nil` pour les cases vides avant le 1er (selon `calendar.firstWeekday`),
+    /// puis le début de chaque jour du mois.
+    public static func monthGrid(containing date: Date, calendar: Calendar) -> [Date?] {
+        guard let month = calendar.dateInterval(of: .month, for: date),
+              let days = calendar.range(of: .day, in: .month, for: date) else { return [] }
+        let weekday = calendar.component(.weekday, from: month.start)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        var cells: [Date?] = Array(repeating: nil, count: leading)
+        for offset in 0..<days.count {
+            if let day = calendar.date(byAdding: .day, value: offset, to: month.start) {
+                cells.append(calendar.startOfDay(for: day))
+            }
+        }
+        return cells
+    }
+
+    /// Bilan d'un mois : jours passés seulement (aujourd'hui inclus).
+    public static func monthSummary(totals: [Date: Int], month date: Date, goal: Int, today: Date, calendar: Calendar) -> MonthSummary {
+        let todayStart = calendar.startOfDay(for: today)
+        let days = monthGrid(containing: date, calendar: calendar).compactMap { $0 }.filter { $0 <= todayStart }
+        let values = days.map { totals[$0] ?? 0 }
+        let active = values.filter { $0 > 0 }
+        let best = zip(days, values).filter { $0.1 > 0 }.max { $0.1 < $1.1 }.map { DayTotal(day: $0.0, total: $0.1) }
+        return MonthSummary(
+            total: values.reduce(0, +),
+            activeDays: active.count,
+            goalDays: values.filter { $0 >= max(1, goal) }.count,
+            elapsedDays: days.count,
+            bestDay: best,
+            averagePerActiveDay: active.isEmpty ? 0 : active.reduce(0, +) / active.count
+        )
     }
 
     public static func records(_ entries: [StatEntry], totals: [Date: Int]) -> Records {

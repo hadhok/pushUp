@@ -115,4 +115,24 @@ final class StatsTests: XCTestCase {
         XCTAssertEqual(r.bestDay?.total, 55)
         XCTAssertEqual(r.activeDays, 2)
     }
+
+    func testMonthGridStartsOnFirstWeekday() {
+        // Décembre 2026 : le 1er est un mardi, semaine commençant le lundi → 1 case vide, 31 jours.
+        let grid = PushUpStats.monthGrid(containing: today, calendar: calendar)
+        XCTAssertEqual(grid.count, 32)
+        XCTAssertNil(grid[0])
+        XCTAssertEqual(grid[1].map { calendar.component(.day, from: $0) }, 1)
+        XCTAssertEqual(grid.last??.timeIntervalSince(calendar.startOfDay(for: day(24))), 0)
+    }
+
+    func testMonthSummaryCountsPastDaysOnly() {
+        // 1er → 7 décembre : 0, 10, 50, 0, 60, 20, 55 ; objectif 50.
+        let s = PushUpStats.monthSummary(totals: totals([0, 10, 50, 0, 60, 20, 55]), month: today, goal: 50, today: today, calendar: calendar)
+        XCTAssertEqual(s.total, 195)
+        XCTAssertEqual(s.activeDays, 5)
+        XCTAssertEqual(s.goalDays, 3)
+        XCTAssertEqual(s.elapsedDays, 7)
+        XCTAssertEqual(s.bestDay?.total, 60)
+        XCTAssertEqual(s.averagePerActiveDay, 39)
+    }
 }

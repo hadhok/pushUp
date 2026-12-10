@@ -23,6 +23,25 @@ struct ProgressScreen: View {
         NavigationStack {
             List {
                 Section { overview }
+                Section {
+                    NavigationLink {
+                        MonthCalendarView()
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Calendrier du mois")
+                                    .font(.headline)
+                                Text(monthLine)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "calendar")
+                                .foregroundStyle(Color.accentOrange)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
                 if let challenge = monthlyChallenge {
                     Section { MonthlyChallengeCard(challenge: challenge) }
                 }
@@ -59,6 +78,12 @@ struct ProgressScreen: View {
             }
             .navigationTitle("Progrès")
         }
+    }
+
+    private var monthLine: String {
+        let summary = PushUpStats.monthSummary(totals: totals, month: Date(), goal: goal, today: Date(), calendar: calendar)
+        let month = Date().formatted(.dateTime.month(.wide))
+        return "\(month.prefix(1).uppercased() + month.dropFirst()) : \(summary.total.formatted()) pompes, objectif atteint \(summary.goalDays) j sur \(summary.elapsedDays)"
     }
 
     private func dayTitle(_ day: Date) -> String {
@@ -202,5 +227,219 @@ private struct MonthlyChallengeCard: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+// MARK: - Calendrier du mois
+
+/// Vue d'un mois : total, quelques chiffres, et un anneau par jour (plein quand l'objectif est atteint).
+struct MonthCalendarView: View {
+    @Query(sort: \WorkoutSession.startedAt, order: .reverse) private var sessions: [WorkoutSession]
+    @AppStorage(SettingsKey.dailyGoal) private var goal = Defaults.dailyGoal
+    @State private var month = Calendar.app.dateInterval(of: .month, for: Date())?.start ?? Date()
+
+    private var calendar: Calendar { .app }
+    private var totals: [Date: Int] { PushUpStats.dailyTotals(sessions.map(\.statEntry), calendar: calendar) }
+    private var currentMonth: Date { calendar.dateInterval(of: .month, for: Date())?.start ?? Date() }
+    private var firstMonth: Date {
+        let first = sessions.last?.startedAt ?? Date()
+        return calendar.dateInterval(of: .month, for: first)?.start ?? currentMonth
+    }
+
+    private var monthSessions: [WorkoutSession] {
+        guard let interval = calendar.dateInterval(of: .month, for: month) else { return [] }
+        return sessions.filter { interval.contains($0.startedAt) && $0.count > 0 }
+    }
+
+    var body: some View {
+        let summary = PushUpStats.monthSummary(totals: totals, month: month, goal: goal, today: Date(), calendar: calendar)
+        let streak = PushUpStats.streak(totals: totals, goal: goal, today: Date(), calendar: calendar)
+        ScrollView {
+            VStack(spacing: 18) {
+                header(summary)
+                stats(summary)
+                grid(jokers: Set(streak.jokerDays))
+                legend
+            }
+            .padding(20)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("Calendrier")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func header(_ summary: MonthSummary) -> some View {
+        let title = month.formatted(.dateTime.month(.wide).year())
+        return VStack(spacing: 6) {
+            HStack {
+                Button { shift(-1) } label: {
+                    Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+                }
+                .disabled(month <= firstMonth)
+                .accessibilityLabel("Mois précédent")
+                Spacer()
+                Text(title.prefix(1).uppercased() + title.dropFirst())
+                    .font(.headline)
+                Spacer()
+                Button { shift(1) } label: {
+                    Image(systemName: "chevron.right").font(.headline).frame(width: 44, height: 44)
+                }
+                .disabled(month >= currentMonth)
+                .accessibilityLabel("Mois suivant")
+            }
+            .tint(Color.accentOrange)
+            Text("\(summary.total.formatted()) pompes")
+                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            Text(summary.activeDays > 0 ? "moy. \(summary.averagePerActiveDay) par jour d'entraînement" : "Aucune pompe ce mois-ci")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func stats(_ summary: MonthSummary) -> some View {
+        let duration = monthSessions.map(\.duration).reduce(0, +)
+        return HStack {
+            MonthStat(symbol: "figure.strengthtraining.functional", value: "\(monthSessions.count)", label: "séances")
+            MonthStat(symbol: "trophy", value: "\(summary.bestDay?.total ?? 0)", label: "meilleur jour")
+            MonthStat(symbol: "flag.checkered", value: "\(summary.goalDays) / \(summary.elapsedDays)", label: "objectifs")
+            MonthStat(symbol: "clock", value: durationText(duration), label: "d'effort")
+        }
+        .padding(.vertical, 12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func grid(jokers: Set<Date>) -> some View {
+        let cells = PushUpStats.monthGrid(containing: month, calendar: calendar)
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let ordered = (0..<7).map { symbols[(calendar.firstWeekday - 1 + $0) % 7] }
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        let today = calendar.startOfDay(for: Date())
+        return VStack(spacing: 10) {
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(Array(ordered.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        DayRing(
+                            day: calendar.component(.day, from: day),
+                            total: totals[day] ?? 0,
+                            goal: goal,
+                            isToday: day == today,
+                            isFuture: day > today,
+                            joker: jokers.contains(day)
+                        )
+                    } else {
+                        Color.clear.frame(height: 58)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var legend: some View {
+        HStack(spacing: 16) {
+            Label("objectif atteint", systemImage: "circle.fill")
+                .foregroundStyle(Color.accentOrange)
+            Label("joker", systemImage: "shield.fill")
+                .foregroundStyle(.blue)
+        }
+        .font(.caption)
+        .labelStyle(.titleAndIcon)
+    }
+
+    private func shift(_ months: Int) {
+        if let next = calendar.date(byAdding: .month, value: months, to: month) {
+            month = min(max(next, firstMonth), currentMonth)
+        }
+    }
+
+    private func durationText(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60)
+        return minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min"
+    }
+}
+
+private struct MonthStat: View {
+    let symbol: String
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.accentOrange)
+            Text(value)
+                .font(.headline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Un jour du calendrier : anneau rempli selon l'objectif, disque plein quand il est atteint.
+private struct DayRing: View {
+    let day: Int
+    let total: Int
+    let goal: Int
+    let isToday: Bool
+    let isFuture: Bool
+    let joker: Bool
+
+    private var progress: Double { min(1, Double(total) / Double(max(goal, 1))) }
+    private var done: Bool { total >= max(goal, 1) }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text("\(day)")
+                .font(.caption2.weight(isToday ? .heavy : .medium))
+                .foregroundStyle(isToday ? Color.accentOrange : .secondary)
+            ZStack {
+                if done {
+                    Circle().fill(Color.accentOrange)
+                } else {
+                    Circle().stroke(Color(.systemFill), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(Color.ringOrange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                if joker && !done {
+                    Image(systemName: "shield.fill")
+                        .font(.caption)
+                        .foregroundStyle(.blue)
+                } else if total > 0 {
+                    Text("\(total)")
+                        .font(.caption.bold())
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                        .padding(.horizontal, 3)
+                        .foregroundStyle(done ? Color.white : Color.primary)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .overlay {
+                if isToday { Circle().stroke(Color.accentOrange, lineWidth: 1.5).padding(-4) }
+            }
+        }
+        .opacity(isFuture ? 0.35 : 1)
+        .frame(height: 58)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(day) : \(total) pompes\(done ? ", objectif atteint" : joker ? ", protégé par un joker" : "")")
     }
 }
