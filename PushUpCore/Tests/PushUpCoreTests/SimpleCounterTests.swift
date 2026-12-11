@@ -53,6 +53,26 @@ final class MotionRepCounterTests: XCTestCase {
         XCTAssertEqual(amplitudes[0], 150, accuracy: 10)
     }
 
+    func testLyingDownDuringRestIsNotARep() {
+        // En haut, on s'allonge 10 s (repos), on remonte en planche, puis 3 vraies pompes.
+        var track: [(t: Double, y: Double)] = []
+        var t = 0.0
+        func hold(_ y: Double, _ seconds: Double) { let end = t + seconds; while t < end { track.append((t, y)); t += 1.0 / 30 } }
+        func ramp(_ from: Double, _ to: Double, _ seconds: Double) {
+            let start = t
+            while t < start + seconds { track.append((t, from + (to - from) * (t - start) / seconds)); t += 1.0 / 30 }
+        }
+        hold(500, 1); ramp(500, 300, 1); hold(300, 10); ramp(300, 500, 1)
+        track += headTrack(reps: 3, holdBefore: 1).map { (t: $0.t + t, y: $0.y) }
+        var counter = MotionRepCounter()
+        var durations: [Double] = []
+        for p in track where counter.process(p.y, referenceLength: 1000, at: p.t) {
+            durations.append(counter.lastRep?.duration ?? 0)
+        }
+        XCTAssertEqual(durations.count, 3)
+        XCTAssertTrue(durations.allSatisfy { $0 < 2 })
+    }
+
     private func headTrack(
         reps: Int, amplitude: Double = 150, base: Double = 500, repDuration: Double = 1.4,
         holdBefore: Double = 1.0, amplitudeEnd: Double? = nil, noise: Double = 0, fps: Double = 30

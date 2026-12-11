@@ -54,6 +54,8 @@ public struct SessionAnalysis: Sendable, Equatable {
     public var insights: [Insight]
 
     public static let pauseThreshold: TimeInterval = 4
+    /// Au-delà, une « pompe » n'en est pas une : écartée des durées.
+    public static let maxRepDuration: TimeInterval = 8
     public static let minimumReps = 3
 
     /// Pompes réellement comptées dans chaque série d'une séance guidée : les mouvements détectés pendant
@@ -75,7 +77,11 @@ public struct SessionAnalysis: Sendable, Equatable {
     public static func analyze(_ samples: [RepSample], setReps: [Int] = []) -> SessionAnalysis? {
         let reps = countedReps(samples, setReps: setReps)
         guard reps.count >= minimumReps else { return nil }
-        let durations = reps.map(\.duration)
+        // Durées fiables : sans les valeurs aberrantes (mise en place, mouvements parasites).
+        let durations = reps.map(\.duration).filter { $0 <= maxRepDuration }
+        // Fatigue : sans la première pompe de chaque série (souvent plus lente : on se met en place).
+        let firstOfSet = Set(reps.indices.filter { $0 == 0 || reps[$0].set != reps[$0 - 1].set })
+        let paced = reps.indices.filter { !firstOfSet.contains($0) }.map { reps[$0].duration }.filter { $0 <= maxRepDuration }
 
         // Rythme : intervalles entre pompes d'une même série, pauses exclues.
         var gaps: [TimeInterval] = []
@@ -87,7 +93,7 @@ public struct SessionAnalysis: Sendable, Equatable {
         let averageGap = gaps.isEmpty ? mean(durations) : mean(gaps)
         let cadence = averageGap > 0 ? 60 / averageGap : 0
 
-        let slowdown = change(durations)
+        let slowdown = change(paced.count >= minimumReps ? paced : durations)
 
         let amplitudes = reps.map(\.amplitude)
         let measured = amplitudes.compactMap { $0 }
@@ -168,15 +174,16 @@ public struct SessionAnalysis: Sendable, Equatable {
         return result
     }
 
-    /// Variation relative entre le premier et le dernier tiers (ou la première et la dernière pompe s'il y en a peu).
+    /// Variation relative entre le premier et le dernier tiers (médianes, pour ne pas suivre une valeur isolée),
+    /// ou entre la première et la dernière pompe s'il y en a peu.
     static func change(_ values: [Double]) -> Double? {
         guard values.count >= minimumReps else { return nil }
         let first: Double
         let last: Double
         if values.count >= 6 {
             let third = values.count / 3
-            first = mean(Array(values.prefix(third)))
-            last = mean(Array(values.suffix(third)))
+            first = median(Array(values.prefix(third))) ?? 0
+            last = median(Array(values.suffix(third))) ?? 0
         } else {
             first = values[0]
             last = values[values.count - 1]

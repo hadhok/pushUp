@@ -53,6 +53,9 @@ public struct MotionRepCounter: Sendable {
         /// était encore en haut (à `topTolerance` × seuil près). Le temps passé à se préparer n'est pas compté.
         public var descentLead: TimeInterval = 1.5
         public var topTolerance: Double = 0.25
+        /// Descente plus longue = pas une pompe (on s'est allongé, relevé, déplacé pendant le repos) :
+        /// on repart de la position actuelle, sans compter.
+        public var maxRepDuration: TimeInterval = 8
 
         public init() {}
     }
@@ -184,6 +187,16 @@ public struct MotionRepCounter: Sendable {
             }
 
         case .down:
+            if let d = descent, t - d.start > config.maxRepDuration {
+                phase = .up
+                top = v
+                topTime = t
+                bottom = v
+                descent = nil
+                pendingBottom = nil
+                upHistory = [(t, v)]
+                return false
+            }
             let currentBottom = min(bottom ?? v, v)
             bottom = currentBottom
             if v - currentBottom >= th {

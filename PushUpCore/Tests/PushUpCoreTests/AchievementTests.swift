@@ -174,6 +174,27 @@ final class SessionAnalysisTests: XCTestCase {
         XCTAssertTrue(a.insights.contains { $0.text.contains("technique") })
     }
 
+    func testSlowEndOfLastSetIsSeenDespiteSetStarts() {
+        // 2 séries de 15 ; la 1re pompe de chaque série dure longtemps (mise en place) ; la fin de la
+        // dernière série ralentit nettement.
+        var reps: [RepSample] = []
+        var t = 0.0
+        for set in 0..<2 {
+            for i in 0..<15 {
+                var d = 1.0
+                if i == 0 { d = set == 0 ? 3.5 : 23 }
+                if set == 1 && i >= 10 { d = 1.6 }
+                t += max(d, 1)
+                reps.append(RepSample(time: t, duration: d, set: set))
+            }
+            t += 75
+        }
+        let a = try! XCTUnwrap(SessionAnalysis.analyze(reps, setReps: [15, 15]))
+        XCTAssertGreaterThan(a.slowdown ?? 0, 0.2)
+        XCTAssertLessThanOrEqual(a.slowestDuration, SessionAnalysis.maxRepDuration)
+        XCTAssertTrue(a.insights.contains { $0.text.contains("lentes") })
+    }
+
     func testRestMovementsAreLeftOut() {
         // 2 séries de 3 pompes ; pendant le repos, 2 mouvements parasites enregistrés avec la série 1.
         var reps: [RepSample] = []
