@@ -314,35 +314,96 @@ struct PushUpBackup: Codable {
     var version = 1
     var exportedAt: Date
     var sessions: [Session]
-    /// Réglages (UserDefaults), en property list binaire.
-    var settings: Data
+    var settings: Settings
 
-    static var settingsKeys: [String] {
-        [
-            SettingsKey.dailyGoal, SettingsKey.countdown, SettingsKey.miniSets, SettingsKey.voiceEnabled,
-            SettingsKey.remindersEnabled, SettingsKey.reminderMinutes, SettingsKey.detectionMode,
-            SettingsKey.programState, SettingsKey.reminders, SettingsKey.strictness, SettingsKey.seenBadges,
-            SettingsKey.placement, SettingsKey.formCheck, SettingsKey.showDebugTools, SettingsKey.onboardingDone,
-            SettingsKey.programCompletions,
-        ] + DetectionMode.allCases.map(SettingsKey.calibration)
+    /// Réglages, en clair (lisibles aussi par la version web).
+    struct Settings: Codable {
+        var dailyGoal: Int?
+        var countdown: Bool?
+        var miniSets: Bool?
+        var voiceEnabled: Bool?
+        var remindersEnabled: Bool?
+        var reminderMinutes: Int?
+        var detectionMode: String?
+        var strictness: String?
+        var placement: String?
+        var formCheck: Bool?
+        var showDebugTools: Bool?
+        var onboardingDone: Bool?
+        var seenBadges: [String]?
+        var programCompletions: [Double]?
+        /// Amplitude apprise par mode de détection.
+        var calibration: [String: Double]?
+        var program: ProgramState?
+        var reminders: [Reminder]?
+
+        @MainActor
+        static func current() -> Settings {
+            let d = UserDefaults.standard
+            var calibration: [String: Double] = [:]
+            for mode in DetectionMode.allCases {
+                if let v = d.object(forKey: SettingsKey.calibration(mode)) as? Double { calibration[mode.rawValue] = v }
+            }
+            return Settings(
+                dailyGoal: d.object(forKey: SettingsKey.dailyGoal) as? Int,
+                countdown: d.object(forKey: SettingsKey.countdown) as? Bool,
+                miniSets: d.object(forKey: SettingsKey.miniSets) as? Bool,
+                voiceEnabled: d.object(forKey: SettingsKey.voiceEnabled) as? Bool,
+                remindersEnabled: d.object(forKey: SettingsKey.remindersEnabled) as? Bool,
+                reminderMinutes: d.object(forKey: SettingsKey.reminderMinutes) as? Int,
+                detectionMode: d.string(forKey: SettingsKey.detectionMode),
+                strictness: d.string(forKey: SettingsKey.strictness),
+                placement: d.string(forKey: SettingsKey.placement),
+                formCheck: d.object(forKey: SettingsKey.formCheck) as? Bool,
+                showDebugTools: d.object(forKey: SettingsKey.showDebugTools) as? Bool,
+                onboardingDone: d.object(forKey: SettingsKey.onboardingDone) as? Bool,
+                seenBadges: d.stringArray(forKey: SettingsKey.seenBadges),
+                programCompletions: d.array(forKey: SettingsKey.programCompletions) as? [Double],
+                calibration: calibration.isEmpty ? nil : calibration,
+                program: ProgramStore.load(),
+                reminders: d.data(forKey: SettingsKey.reminders).flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) }
+            )
+        }
+
+        @MainActor
+        func apply() {
+            let d = UserDefaults.standard
+            func put(_ value: Any?, _ key: String) {
+                if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
+            }
+            put(dailyGoal, SettingsKey.dailyGoal)
+            put(countdown, SettingsKey.countdown)
+            put(miniSets, SettingsKey.miniSets)
+            put(voiceEnabled, SettingsKey.voiceEnabled)
+            put(remindersEnabled, SettingsKey.remindersEnabled)
+            put(reminderMinutes, SettingsKey.reminderMinutes)
+            put(detectionMode, SettingsKey.detectionMode)
+            put(strictness, SettingsKey.strictness)
+            put(placement, SettingsKey.placement)
+            put(formCheck, SettingsKey.formCheck)
+            put(showDebugTools, SettingsKey.showDebugTools)
+            put(onboardingDone, SettingsKey.onboardingDone)
+            put(seenBadges, SettingsKey.seenBadges)
+            put(programCompletions, SettingsKey.programCompletions)
+            for mode in DetectionMode.allCases { put(calibration?[mode.rawValue], SettingsKey.calibration(mode)) }
+            put(program.flatMap { try? JSONEncoder().encode($0) }, SettingsKey.programState)
+            put(reminders.flatMap { try? JSONEncoder().encode($0) }, SettingsKey.reminders)
+        }
     }
 
+    @MainActor
     static func make(sessions: [WorkoutSession]) throws -> PushUpBackup {
-        var values: [String: Any] = [:]
-        for key in settingsKeys {
-            if let value = UserDefaults.standard.object(forKey: key) { values[key] = value }
-        }
-        let settings = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
-        return PushUpBackup(
+        PushUpBackup(
             exportedAt: Date(),
             sessions: sessions.sorted { $0.startedAt < $1.startedAt }.map(Session.init),
-            settings: settings
+            settings: .current()
         )
     }
 
     func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(self)
     }
 
@@ -354,11 +415,6 @@ struct PushUpBackup: Codable {
         return backup
     }
 
-    func applySettings() {
-        let values = (try? PropertyListSerialization.propertyList(from: settings, format: nil)) as? [String: Any] ?? [:]
-        let defaults = UserDefaults.standard
-        for key in Self.settingsKeys {
-            if let value = values[key] { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
-        }
-    }
+    @MainActor
+    func applySettings() { settings.apply() }
 }
