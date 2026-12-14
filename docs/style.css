@@ -134,3 +134,7 @@ label.list-row { color: var(--text); font-size: 17px; margin: 0; }
 .wk-camera .depth { position: absolute; right: 8px; top: 8px; bottom: 8px; width: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); display: flex; align-items: flex-end; }
 .wk-camera .depth div { width: 100%; border-radius: 4px; background: var(--ring); }
 .wk-camera.on + .wk-main .wk-count { font-size: 96px; }
+.entry { display: flex; align-items: center; gap: 22px; margin: 10px 0; }
+.entry button { width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); font-size: 34px; color: #FDBA74; }
+.btn.ghost.wide { width: auto; flex: 1; }
+.btn:disabled { opacity: 0.4; }

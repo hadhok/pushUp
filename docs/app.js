@@ -15,6 +15,7 @@ const fmtTime = (d) => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit"
 const fmtDuration = (s) => { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : `${s} s`; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const goal = () => data.settings.dailyGoal ?? S.DEFAULT_GOAL;
+const countMode = () => data.settings.webCountMode ?? (data.settings.webCamera ? "camera" : "series");
 const persist = () => S.save(data);
 const todaySessions = () => data.sessions.filter((s) => E.sameDay(s.startedAt, new Date()));
 const todayTotal = () => todaySessions().reduce((a, s) => a + s.count, 0);
@@ -172,8 +173,10 @@ function startWorkout(plan, opts = {}) {
   wk = {
     plan, programBefore: plan && !plan.isMini ? data.program : null, started: Date.now(), total: 0,
     tracker: plan ? new E.GuidedTracker(plan) : null, reps: [], lastTap: 0, setStart: 0, camera: null,
-    countdown: data.settings.countdown === false ? 0 : 3, mode: opts.mode ?? "tap",
+    countdown: data.settings.countdown === false || opts.mode === "series" ? 0 : 3, mode: opts.mode ?? "series",
+    freeSets: [], entry: 0,
   };
+  wk.entry = defaultEntry();
   overlay = { kind: "workout" };
   app.innerHTML = workoutShell();
   requestWakeLock();
@@ -234,7 +237,7 @@ function step() {
 function handleEvents(events) {
   for (const e of events) {
     if (e.type === "setCompleted" && !e.isLast) { say(`Série terminée, ${e.reps}. Repos`); }
-    if (e.type === "restOver") { beep(); wk.setStart = now(); say(setAnnouncement(e.nextIndex)); }
+    if (e.type === "restOver") { beep(); wk.setStart = now(); wk.entry = defaultEntry(); say(setAnnouncement(e.nextIndex)); }
     if (e.type === "finished") { finishWorkout(); return; }
   }
 }
@@ -271,6 +274,17 @@ function updateWorkout() {
     foot.innerHTML = `<button class="btn" data-action="wk-skip">Passer le repos</button>`;
     return;
   }
+  if (wk.mode === "series") {
+    const label = t ? `${t.plan.sets.length > 1 ? `Série ${t.setIndex + 1} / ${t.plan.sets.length} · ` : ""}${t.currentSet.isMax ? (t.plan.isTest ? "le plus possible" : `au moins ${t.currentSet.target}, puis le plus possible`) : `objectif ${t.currentSet.target}`}`
+      : `Série ${wk.freeSets.length + 1}${wk.total ? ` · total ${wk.total}` : ""}`;
+    main.innerHTML = `<p class="wk-label">${label}</p>
+      <p class="wk-hint">Faites la série, puis indiquez combien vous en avez fait.</p>
+      <div class="entry"><button data-action="entry-minus">−</button><div class="wk-count">${wk.entry}</div><button data-action="entry-plus">+</button></div>
+      ${t ? `<div class="wk-sets">${t.plan.sets.map((s, i) => `<span class="${i < t.setIndex ? "done" : i === t.setIndex ? "cur" : ""}">${i < t.setIndex ? t.setReps[i] : s.target}${s.isMax && i >= t.setIndex ? "+" : ""}</span>`).join("")}</div>` : ""}`;
+    foot.innerHTML = t ? `<button class="btn" data-action="entry-done">Série faite : ${wk.entry}</button>`
+      : `<button class="btn ghost wide" data-action="wk-finish" ${wk.total ? "" : "disabled"}>Terminer</button><button class="btn" data-action="entry-done">Ajouter ${wk.entry}</button>`;
+    return;
+  }
   if (t) {
     const set = t.currentSet;
     const target = set.isMax ? (t.plan.isTest ? "le plus possible" : `au moins ${set.target}, puis le plus possible`) : `objectif ${set.target}`;
@@ -285,6 +299,32 @@ function updateWorkout() {
   }
 }
 
+function defaultEntry() {
+  const set = wk.tracker?.currentSet;
+  if (!set) return wk.freeSets.at(-1) ?? 10;
+  if (wk.plan.isTest) return data.program?.estimatedMax ?? 10;
+  return set.target;
+}
+
+/** Mode « par série » : la série saisie est ajoutée d'un coup. */
+function confirmEntry() {
+  if (!wk) return;
+  const n = wk.entry;
+  const t = now();
+  const setIndex = wk.tracker ? wk.tracker.setIndex : wk.freeSets.length;
+  if (n > 0) wk.lastEntryAt = t;
+  wk.total += n;
+  if (wk.tracker) {
+    handleEvents(wk.tracker.update(wk.total, t));
+    if (wk?.tracker?.phase === "counting" && wk.tracker.setIndex === setIndex) handleEvents(wk.tracker.endSet(t));
+    if (wk) wk.entry = defaultEntry();
+  } else if (n > 0) {
+    wk.freeSets.push(n);
+    say(`${wk.total} au total`);
+  }
+  updateWorkout();
+}
+
 function stopWorkoutClock() {
   clearInterval(tick); tick = null;
   stopCamera();
@@ -293,7 +333,7 @@ function stopWorkoutClock() {
 
 function finishWorkout() {
   stopWorkoutClock();
-  const setReps = wk.tracker ? wk.tracker.resultReps : [];
+  const setReps = wk.tracker ? wk.tracker.resultReps : wk.freeSets.length > 1 ? [...wk.freeSets] : [];
   const count = wk.tracker ? setReps.reduce((a, b) => a + b, 0) : wk.total;
   const result = { count, setReps, startedAt: new Date(wk.started), duration: now(), reps: wk.reps.filter((r) => r.set < Math.max(1, setReps.length) || !wk.tracker) };
   const plan = wk.plan;
@@ -468,9 +508,13 @@ function profileView() {
       ${toggleRow("countdown", "Compte à rebours de 3 s", true)}
       ${toggleRow("voiceEnabled", "Coach vocal", true)}
       ${toggleRow("miniSets", "Mini-séries les jours de repos", false)}
-      ${toggleRow("webCamera", "Compter avec la caméra", false)}
     </section>
-    <p class="foot">Sans caméra, posez le téléphone sous votre visage et touchez l'écran avec le nez ou le menton à chaque pompe.</p>
+    <h2>Comptage</h2>
+    <section class="seg">${[["series", "Par série"], ["camera", "Caméra"], ["tap", "Au nez"]].map(([k, l]) =>
+      `<button data-count-mode="${k}" class="${countMode() === k ? "on" : ""}">${l}</button>`).join("")}</section>
+    <p class="foot">${{ series: "Faites la série, puis confirmez le nombre d'un tap : il est déjà rempli avec l'objectif.",
+      camera: "Téléphone posé debout à 1 à 2 m, de profil ou de face : la caméra compte (rien n'est envoyé).",
+      tap: "Téléphone à plat sous le visage : touchez l'écran avec le nez ou le menton à chaque pompe." }[countMode()]}</p>
     <h2>Sauvegarde</h2>
     <section class="card list">
       <button class="list-row" data-action="export"><span>⬆️ Exporter une sauvegarde</span></button>
@@ -533,11 +577,12 @@ function setupView() {
 
 // ---------- Actions ----------
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-action],[data-tab],[data-session],[data-effort],[data-weekday],[data-setup-weekday]");
+  const el = ev.target.closest("[data-action],[data-tab],[data-session],[data-effort],[data-weekday],[data-setup-weekday],[data-count-mode]");
   if (!el) {
     if (wk && ev.target.closest("#workout") && !ev.target.closest("button")) { /* comptage par pointerdown */ }
     return;
   }
+  if (el.dataset.countMode) { data.settings.webCountMode = el.dataset.countMode; persist(); render(); return; }
   if (el.dataset.tab) { tab = el.dataset.tab; overlay = null; render(); window.scrollTo(0, 0); return; }
   if (el.dataset.session) { overlay = { kind: "session", id: el.dataset.session }; render(); window.scrollTo(0, 0); return; }
   if (el.dataset.effort) { overlay.effort = el.dataset.effort; render(); return; }
@@ -553,12 +598,15 @@ document.addEventListener("click", async (ev) => {
     render(); return;
   }
   const a = el.dataset.action;
-  const camera = !!data.settings.webCamera;
+  const mode = countMode();
   switch (a) {
     case "close": overlay = null; render(); break;
-    case "free": startWorkout(null, { mode: camera ? "camera" : "tap" }); break;
-    case "program": startWorkout(E.plannedSession(data.program), { mode: camera ? "camera" : "tap" }); break;
-    case "mini": startWorkout(E.miniSet(data.program), { mode: camera ? "camera" : "tap" }); break;
+    case "free": startWorkout(null, { mode }); break;
+    case "program": startWorkout(E.plannedSession(data.program), { mode }); break;
+    case "mini": startWorkout(E.miniSet(data.program), { mode }); break;
+    case "entry-minus": wk.entry = Math.max(0, wk.entry - 1); updateWorkout(); break;
+    case "entry-plus": wk.entry = Math.min(500, wk.entry + 1); updateWorkout(); break;
+    case "entry-done": confirmEntry(); break;
     case "manual": overlay = { kind: "manual" }; render(); break;
     case "manual-save": {
       const n = Number(document.getElementById("m-count").value);
