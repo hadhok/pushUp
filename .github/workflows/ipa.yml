@@ -1,0 +1,45 @@
+name: IPA SideStore
+
+# Construit PushUp.ipa (non signé) pour SideStore / AltStore, qui le signent avec votre Apple ID,
+# et le publie sur la release « ipa » : lien fixe à ouvrir depuis l'iPhone.
+on:
+  push:
+    paths:
+      - "PushUpCore/Sources/**"
+      - "PushUpApp/**"
+      - "scripts/make-ipa.sh"
+      - ".github/workflows/ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: PushUp.ipa
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: cd PushUpApp && xcodegen generate
+      - run: scripts/make-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PushUp-ipa
+          path: build/PushUp.ipa
+      - name: Publier sur la release « ipa »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Version du $(date -u '+%d/%m/%Y %H:%M') UTC, commit ${GITHUB_SHA::7} (${GITHUB_REF_NAME})."
+          if gh release view ipa >/dev/null 2>&1; then
+            gh release edit ipa --notes "$notes" --prerelease
+          else
+            gh release create ipa --title "PushUp pour SideStore" --notes "$notes" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload ipa build/PushUp.ipa --clobber
+          echo "::notice title=IPA::https://github.com/${GITHUB_REPOSITORY}/releases/download/ipa/PushUp.ipa"

@@ -157,3 +157,11 @@ pour le simulateur iOS à chaque modification.
 - Pas encore de séance structurée, d'historique ni de programme (étapes 1 et 2).
 - Les seuils sont ceux des specs ; ils doivent être ajustés avec le banc de test sur de vraies vidéos.
 - L'app est compilée en mode de langage Swift 5 pour le prototype (le package `PushUpCore` est en Swift 6).
+
+## Installer sans Mac pendant plusieurs semaines (SideStore)
+
+Avec un Apple ID gratuit, une app installée depuis Xcode expire au bout de 7 jours. SideStore la re-signe depuis l'iPhone.
+- Le workflow « IPA SideStore » publie `PushUp.ipa` (non signé) sur la release `ipa` à chaque mise à jour :
+  https://github.com/hadhok/pushup/releases/download/ipa/PushUp.ipa
+- Sur le Mac, `scripts/make-ipa.sh` produit le même fichier dans `build/PushUp.ipa`.
+- SideStore installe PushUp comme une app distincte : transférez vos données avec Profil › Mes données › Sauvegarde.

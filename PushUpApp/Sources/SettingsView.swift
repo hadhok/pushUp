@@ -1,6 +1,7 @@
 import PushUpCore
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Onglet « Profil » : objectifs, séance, et le reste rangé dans « Avancé ».
 struct SettingsView: View {
@@ -61,7 +62,7 @@ struct SettingsView: View {
                     NavigationLink {
                         DataSettingsView()
                     } label: {
-                        LabeledContent("Mes données", value: "sur cet iPhone")
+                        SubtitledRow(title: "Mes données", subtitle: "Sauvegarde, restauration, effacement")
                     }
                 }
             }
@@ -172,9 +173,26 @@ struct DataSettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var sessions: [WorkoutSession]
     @State private var showDeleteConfirmation = false
+    @State private var backupURL: URL?
+    @State private var showImporter = false
+    @State private var pendingRestore: PushUpBackup?
+    @State private var backupMessage: String?
 
     var body: some View {
         Form {
+            Section {
+                Button("Créer une sauvegarde", systemImage: "square.and.arrow.down") { makeBackup() }
+                if let backupURL {
+                    ShareLink(item: backupURL) {
+                        Label("Enregistrer ou envoyer le fichier", systemImage: "square.and.arrow.up")
+                    }
+                }
+                Button("Restaurer une sauvegarde", systemImage: "arrow.counterclockwise") { showImporter = true }
+            } header: {
+                Text("Sauvegarde")
+            } footer: {
+                Text("Le fichier contient vos séances, votre programme, vos rappels et vos réglages. Enregistrez-le dans Fichiers, puis restaurez-le dans une autre installation de PushUp (SideStore, nouvel iPhone…).")
+            }
             Section {
                 LabeledContent("Séances enregistrées", value: "\(sessions.count)")
                 Button("Effacer toutes les séances", role: .destructive) {
@@ -198,6 +216,149 @@ struct DataSettingsView: View {
             }
         } message: {
             Text("Cette action est définitive.")
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+            readBackup(result)
+        }
+        .confirmationDialog(
+            "Remplacer vos données ?",
+            isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingRestore
+        ) { backup in
+            Button("Remplacer par la sauvegarde", role: .destructive) { restore(backup) }
+        } message: { backup in
+            Text("Sauvegarde du \(backup.exportedAt.formatted(date: .long, time: .shortened)) : \(backup.sessions.count) séances. Les \(sessions.count) séances actuelles et vos réglages seront remplacés.")
+        }
+        .alert(backupMessage ?? "", isPresented: Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })) {
+            Button("OK") {}
+        }
+    }
+
+    private func makeBackup() {
+        do {
+            let data = try PushUpBackup.make(sessions: sessions).encoded()
+            let day = Date().formatted(.iso8601.year().month().day())
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("PushUp-sauvegarde-\(day).json")
+            try data.write(to: url, options: .atomic)
+            backupURL = url
+        } catch {
+            backupMessage = "Impossible de créer la sauvegarde."
+        }
+    }
+
+    private func readBackup(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let backup = try? PushUpBackup.decode(data) else {
+            backupMessage = "Ce fichier n'est pas une sauvegarde PushUp."
+            return
+        }
+        pendingRestore = backup
+    }
+
+    private func restore(_ backup: PushUpBackup) {
+        for session in sessions { context.delete(session) }
+        for session in backup.sessions { context.insert(session.model) }
+        try? context.save()
+        backup.applySettings()
+        ProgramStore.shared.reload()
+        ReminderStore.shared.reload()
+        let today = Calendar.current.startOfDay(for: Date())
+        ReminderScheduler.refreshAll(todayTotal: backup.sessions.filter { $0.startedAt >= today }.reduce(0) { $0 + $1.count })
+        backupMessage = "\(backup.sessions.count) séances restaurées."
+    }
+}
+
+/// Sauvegarde complète (séances + réglages), pour passer d'une installation de PushUp à une autre.
+struct PushUpBackup: Codable {
+    struct Session: Codable {
+        var id: UUID
+        var startedAt: Date
+        var duration: TimeInterval
+        var count: Int
+        var source: String
+        var isTest: Bool
+        var programLevel: Int?
+        var programDay: Int?
+        var isMiniSet: Bool
+        var setReps: [Int]
+        var repTimes: [Double]
+        var repDurations: [Double]
+        var repAmplitudes: [Double]
+        var repScores: [Int]
+        var repSets: [Int]
+        var mode: String
+
+        init(_ s: WorkoutSession) {
+            id = s.id; startedAt = s.startedAt; duration = s.duration; count = s.count; source = s.source
+            isTest = s.isTest; programLevel = s.programLevel; programDay = s.programDay; isMiniSet = s.isMiniSet
+            setReps = s.setReps; repTimes = s.repTimes; repDurations = s.repDurations
+            repAmplitudes = s.repAmplitudes; repScores = s.repScores; repSets = s.repSets; mode = s.mode
+        }
+
+        var model: WorkoutSession {
+            let s = WorkoutSession(
+                startedAt: startedAt, duration: duration, count: count,
+                source: WorkoutSession.Source(rawValue: source) ?? .manual
+            )
+            s.id = id; s.source = source; s.isTest = isTest; s.programLevel = programLevel; s.programDay = programDay
+            s.isMiniSet = isMiniSet; s.setReps = setReps; s.repTimes = repTimes; s.repDurations = repDurations
+            s.repAmplitudes = repAmplitudes; s.repScores = repScores; s.repSets = repSets; s.mode = mode
+            return s
+        }
+    }
+
+    var app = "PushUp"
+    var version = 1
+    var exportedAt: Date
+    var sessions: [Session]
+    /// Réglages (UserDefaults), en property list binaire.
+    var settings: Data
+
+    static var settingsKeys: [String] {
+        [
+            SettingsKey.dailyGoal, SettingsKey.countdown, SettingsKey.miniSets, SettingsKey.voiceEnabled,
+            SettingsKey.remindersEnabled, SettingsKey.reminderMinutes, SettingsKey.detectionMode,
+            SettingsKey.programState, SettingsKey.reminders, SettingsKey.strictness, SettingsKey.seenBadges,
+            SettingsKey.placement, SettingsKey.formCheck, SettingsKey.showDebugTools, SettingsKey.onboardingDone,
+            SettingsKey.programCompletions,
+        ] + DetectionMode.allCases.map(SettingsKey.calibration)
+    }
+
+    static func make(sessions: [WorkoutSession]) throws -> PushUpBackup {
+        var values: [String: Any] = [:]
+        for key in settingsKeys {
+            if let value = UserDefaults.standard.object(forKey: key) { values[key] = value }
+        }
+        let settings = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+        return PushUpBackup(
+            exportedAt: Date(),
+            sessions: sessions.sorted { $0.startedAt < $1.startedAt }.map(Session.init),
+            settings: settings
+        )
+    }
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> PushUpBackup {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let backup = try decoder.decode(PushUpBackup.self, from: data)
+        guard backup.app == "PushUp" else { throw CocoaError(.fileReadCorruptFile) }
+        return backup
+    }
+
+    func applySettings() {
+        let values = (try? PropertyListSerialization.propertyList(from: settings, format: nil)) as? [String: Any] ?? [:]
+        let defaults = UserDefaults.standard
+        for key in Self.settingsKeys {
+            if let value = values[key] { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         }
     }
 }

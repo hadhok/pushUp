@@ -100,6 +100,12 @@ final class ReminderStore {
         }
     }
 
+    /// Relit les rappels enregistrés (après la restauration d'une sauvegarde).
+    func reload() {
+        let data = UserDefaults.standard.data(forKey: SettingsKey.reminders)
+        reminders = data.flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) } ?? []
+    }
+
     private func save() {
         if let data = try? JSONEncoder().encode(reminders) {
             UserDefaults.standard.set(data, forKey: SettingsKey.reminders)

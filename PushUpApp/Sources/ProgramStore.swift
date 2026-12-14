@@ -88,3 +88,8 @@ final class ProgramStore {
         save()
     }
 }
+
+extension ProgramStore {
+    /// Relit le programme enregistré (après la restauration d'une sauvegarde).
+    func reload() { state = Self.load() }
+}
