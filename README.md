@@ -165,3 +165,11 @@ Avec un Apple ID gratuit, une app installée depuis Xcode expire au bout de 7 jo
   https://github.com/hadhok/pushup/releases/download/ipa/PushUp.ipa
 - Sur le Mac, `scripts/make-ipa.sh` produit le même fichier dans `build/PushUp.ipa`.
 - SideStore installe PushUp comme une app distincte : transférez vos données avec Profil › Mes données › Sauvegarde.
+
+## Version web (sans installation)
+
+Le dossier `docs/` contient une version web de PushUp, publiée par GitHub Pages : https://hadhok.github.io/pushup/
+- Aujourd'hui, saisie, programme complet (même moteur que l'app, porté en JavaScript), progrès et calendrier.
+- Comptage en touchant l'écran avec le nez, ou par la caméra (détection de posture MediaPipe dans le navigateur).
+- Import / export du même fichier de sauvegarde que l'app iPhone (Profil › Mes données).
+- Activation : Settings › Pages › « Deploy from a branch », branche `claude/busy-rubin-yy4xwe`, dossier `/docs`.
