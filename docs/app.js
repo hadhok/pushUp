@@ -15,6 +15,7 @@ const fmtTime = (d) => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit"
 const fmtDuration = (s) => { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : `${s} s`; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const goal = () => data.settings.dailyGoal ?? S.DEFAULT_GOAL;
+const isCameraMode = (m) => m === "camera" || m === "floor";
 const countMode = () => data.settings.webCountMode ?? (data.settings.webCamera ? "camera" : "series");
 const persist = () => S.save(data);
 const todaySessions = () => data.sessions.filter((s) => E.sameDay(s.startedAt, new Date()));
@@ -193,7 +194,7 @@ function startWorkout(plan, opts = {}) {
 
 function beginCounting() {
   if (wk.tracker) say(setAnnouncement(0));
-  if (wk.mode === "camera") startCamera();
+  if (isCameraMode(wk.mode)) startCamera();
   tick = setInterval(() => step(), 200);
 }
 
@@ -259,7 +260,7 @@ function updateWorkout() {
   document.getElementById("wk-title").textContent = title;
   document.getElementById("wk-time").textContent = wk.countdown > 0 ? "" : fmtDuration(now());
   const foot = document.getElementById("wk-foot");
-  const tapHint = wk.mode === "camera" ? (wk.hint ?? "La caméra compte vos pompes") : "Touchez l'écran avec le nez ou le menton à chaque pompe";
+  const tapHint = isCameraMode(wk.mode) ? (wk.hint ?? "La caméra compte vos pompes") : "Touchez l'écran avec le nez ou le menton à chaque pompe";
   if (wk.countdown > 0) {
     main.innerHTML = `<div class="wk-count">${wk.countdown}</div><p class="wk-hint">Mettez-vous en position</p>`;
     foot.innerHTML = "";
@@ -393,7 +394,7 @@ function saveEnd() {
     programDay: o.plan && !o.plan.isMini ? o.plan.day : null, isMiniSet: !!o.plan?.isMini,
     setReps: r.setReps, repTimes: r.reps.map((x) => x.time), repDurations: r.reps.map((x) => x.duration),
     repAmplitudes: r.reps.map((x) => x.amplitude ?? -1), repScores: r.reps.map(() => -1), repSets: r.reps.map((x) => x.set),
-    mode: o.mode === "camera" ? "web-camera" : "web-tap",
+    mode: o.mode === "camera" ? "body" : o.mode === "floor" ? "floor" : o.mode === "tap" ? "web-tap" : "",
   });
   if (o.plan && !o.plan.isMini && data.program) {
     const [next, outcome] = E.apply(programSetReps(o), asksEffort(o) ? o.effort : null, data.program, new Date());
@@ -510,10 +511,11 @@ function profileView() {
       ${toggleRow("miniSets", "Mini-séries les jours de repos", false)}
     </section>
     <h2>Comptage</h2>
-    <section class="seg">${[["series", "Par série"], ["camera", "Caméra"], ["tap", "Au nez"]].map(([k, l]) =>
+    <section class="seg seg2">${[["series", "Par série"], ["floor", "Caméra au sol"], ["camera", "Caméra debout"], ["tap", "Au nez"]].map(([k, l]) =>
       `<button data-count-mode="${k}" class="${countMode() === k ? "on" : ""}">${l}</button>`).join("")}</section>
     <p class="foot">${{ series: "Faites la série, puis confirmez le nombre d'un tap : il est déjà rempli avec l'objectif.",
-      camera: "Téléphone posé debout à 1 à 2 m, de profil ou de face : la caméra compte (rien n'est envoyé).",
+      floor: "Comme dans l'app : téléphone à plat au sol, écran vers le haut, sous votre tête. La caméra avant suit la taille du visage (rien n'est envoyé).",
+      camera: "Comme dans l'app : téléphone posé debout à 1 à 2 m, de profil ou de face. La caméra suit la tête et les épaules (rien n'est envoyé).",
       tap: "Téléphone à plat sous le visage : touchez l'écran avec le nez ou le menton à chaque pompe." }[countMode()]}</p>
     <h2>Sauvegarde</h2>
     <section class="card list">
@@ -737,15 +739,25 @@ async function startCamera() {
   const box = document.getElementById("wk-camera");
   try {
     const { CameraCounter } = await import("./camera.js");
-    wk.camera = new CameraCounter(box, (rep) => addRep(rep), (msg) => { if (wk) wk.hint = msg; });
+    const kind = wk.mode === "floor" ? "floor" : "body";
+    const calibration = data.settings.calibration?.[kind] ?? null;
+    wk.camera = new CameraCounter(box, kind, calibration, (rep) => addRep(rep), (msg) => { if (wk) wk.hint = msg; });
     await wk.camera.start();
   } catch (e) {
     console.error(e);
-    toast("Caméra indisponible : comptez en touchant l'écran");
-    if (wk) { wk.mode = "tap"; wk.camera = null; }
+    toast("Caméra indisponible : comptage par série");
+    if (wk) { wk.mode = "series"; wk.camera = null; wk.entry = defaultEntry(); updateWorkout(); }
   }
 }
-function stopCamera() { wk?.camera?.stop(); }
+function stopCamera() {
+  const cam = wk?.camera;
+  if (!cam) return;
+  // Amplitude apprise : point de départ de la prochaine séance (même réglage que l'app iPhone).
+  const learned = cam.learnedAmplitude?.();
+  if (learned) { data.settings.calibration = { ...(data.settings.calibration ?? {}), [cam.kind]: learned }; persist(); }
+  cam.stop();
+  wk.camera = null;
+}
 
 // ---------- Démarrage ----------
 render();

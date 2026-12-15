@@ -138,3 +138,5 @@ label.list-row { color: var(--text); font-size: 17px; margin: 0; }
 .entry button { width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); font-size: 34px; color: #FDBA74; }
 .btn.ghost.wide { width: auto; flex: 1; }
 .btn:disabled { opacity: 0.4; }
+.seg.seg2 { grid-template-columns: 1fr 1fr; }
+.wk-camera.on.small { height: 18vh; width: 40%; align-self: center; }
